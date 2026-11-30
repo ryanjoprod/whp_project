@@ -188,6 +188,7 @@ namespace storage {
 			person2_id TEXT NOT NULL,
 			confidence TEXT,
 			lang TEXT,
+			child_order INTEGER,
 			FOREIGN KEY (source_id) REFERENCES sources(id) ON DELETE RESTRICT,
 			FOREIGN KEY (person1_id) REFERENCES persons(row_key) ON DELETE CASCADE,
 			FOREIGN KEY (person2_id) REFERENCES persons(row_key) ON DELETE CASCADE
@@ -454,6 +455,30 @@ namespace storage {
 			FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE CASCADE
 		);
 
+		CREATE TABLE IF NOT EXISTS custom_types (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			category TEXT NOT NULL,
+			value TEXT NOT NULL,
+			UNIQUE (category, value)
+		);
+
+		CREATE TABLE IF NOT EXISTS people_groups (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+			color TEXT,
+			description TEXT,
+			founder_person_id TEXT,
+			FOREIGN KEY (founder_person_id) REFERENCES persons(row_key) ON DELETE SET NULL
+		);
+
+		CREATE TABLE IF NOT EXISTS people_group_members (
+			group_id INTEGER NOT NULL,
+			person_id TEXT NOT NULL,
+			PRIMARY KEY (group_id, person_id),
+			FOREIGN KEY (group_id) REFERENCES people_groups(id) ON DELETE CASCADE,
+			FOREIGN KEY (person_id) REFERENCES persons(row_key) ON DELETE CASCADE
+		);
+
 		CREATE INDEX IF NOT EXISTS idx_agent_addresses_agent_id ON agent_addresses(agent_id);
 		CREATE INDEX IF NOT EXISTS idx_agent_emails_agent_id ON agent_emails(agent_id);
 		CREATE INDEX IF NOT EXISTS idx_agent_names_agent_id ON agent_names(agent_id);
@@ -509,5 +534,6 @@ namespace storage {
 		CREATE INDEX IF NOT EXISTS idx_source_attributes_source_id ON source_attributes(source_id);
 		CREATE INDEX IF NOT EXISTS idx_source_notes_source_id ON source_notes(source_id);
 		CREATE INDEX IF NOT EXISTS idx_person_links_aggregate_id ON person_links(aggregate_id);
+		CREATE INDEX IF NOT EXISTS idx_people_group_members_person_id ON people_group_members(person_id);
 	)";
 }

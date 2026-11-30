@@ -32,6 +32,7 @@ add_executable(whp_tests
 	storage/test_backup.cpp
 )
 
+target_compile_definitions(whp_tests PRIVATE WHP_TEST_FIXTURES="${CMAKE_SOURCE_DIR}/tests/fixtures")
 target_include_directories(whp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/app)
 target_link_libraries(whp_tests PRIVATE gedcomx storage doctest::doctest unofficial::sqlite3::sqlite3)
 
