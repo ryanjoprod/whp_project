@@ -9,6 +9,7 @@
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+#include <map>
 
 #include "app.h"
 #include "logger.h"
@@ -468,7 +469,7 @@ void App::rebuildAggregateView() {
 	// between different identities are kept, remapped onto each identity's
 	// representative id, and de-duplicated (two source relationships could
 	// both connect the same pair of now-merged people).
-	std::set<std::pair<std::string, std::string>> seenPairs;
+	std::map<std::pair<std::string, std::string>, size_t> seenPairs;  // pair -> index in aggregateVisibleRelationships_
 	for (const auto& rel : visibleRelationships_) {
 		auto it1 = personToIdentity.find(rel.person1Id);
 		auto it2 = personToIdentity.find(rel.person2Id);
@@ -479,13 +480,21 @@ void App::rebuildAggregateView() {
 		std::string rep2 = identityToRepresentative[it2->second];
 
 		auto pairKey = rep1 < rep2 ? std::make_pair(rep1, rep2) : std::make_pair(rep2, rep1);
-		if (!seenPairs.insert(pairKey).second) continue;
+		auto [seen, isNew] = seenPairs.try_emplace(pairKey, aggregateVisibleRelationships_.size());
+		if (!isNew) {
+			// The same link from another source: keep the smallest order either one knows.
+			auto& kept = aggregateVisibleRelationships_[seen->second];
+			if (rel.childOrder && (!kept.childOrder || *rel.childOrder < *kept.childOrder))
+				kept.childOrder = rel.childOrder;
+			continue;
+		}
 
 		gedcomx::Relationship aggRel;
 		aggRel.id = rel.id;
 		aggRel.type = rel.type;
 		aggRel.person1Id = rep1;
 		aggRel.person2Id = rep2;
+		aggRel.childOrder = rel.childOrder;
 		aggregateVisibleRelationships_.push_back(std::move(aggRel));
 	}
 

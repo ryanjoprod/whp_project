@@ -143,8 +143,13 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
             input.birthSort[person.id] = *birth->date.sortValue;
     }
     for (const auto& rel : relationships) {
-        if (rel.type == gedcomx::kParentChildType)
+        if (rel.type == gedcomx::kParentChildType) {
             input.parentChild.emplace_back(rel.person1Id, rel.person2Id);
+            if (rel.childOrder) {
+                auto [it, inserted] = input.childOrder.try_emplace(rel.person2Id, *rel.childOrder);
+                if (!inserted) it->second = std::min(it->second, *rel.childOrder);
+            }
+        }
         else if (rel.type == "http://gedcomx.org/Couple")
             input.couples.emplace_back(rel.person1Id, rel.person2Id);
     }
@@ -153,7 +158,8 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
         && input.couples == lastTreeInput_.couples
         && input.parentChild == lastTreeInput_.parentChild
         && input.rootId == lastTreeInput_.rootId
-        && input.birthSort == lastTreeInput_.birthSort;
+        && input.birthSort == lastTreeInput_.birthSort
+        && input.childOrder == lastTreeInput_.childOrder;
     if (!unchanged) {
         treePoints_ = gedcomx::layoutTree(input);
         lastTreeInput_ = std::move(input);

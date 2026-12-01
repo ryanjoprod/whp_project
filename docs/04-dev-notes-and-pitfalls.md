@@ -15,6 +15,7 @@ Everything inside a SQL string compiles. Real bugs found so far, so check these 
 - Forgetting `return` in a forwarder (C4716). Build with `/we4715 /we4716` (MSVC) or `-Werror=return-type` to make it an error.
 - Forwarders on `Database::` need the `Database::` prefix or `impl_` is undefined; header and `.cpp` signatures must match.
 - The SQL error message prints the statement: read it for the typo before anything else.
+- A mistyped column TYPE (`INTEGT` for `INTEGER`) is accepted by SQLite: type names are free text and a name containing INT even gets integer behaviour, so nothing fails. The v10 equivalence test compares declared types between a fresh and an upgraded database and caught one. Migration SQL and `kSchemaSql` are written twice: keep them identical, and add every future step to the equivalence test's fixtures.
 
 ## C++ pitfalls seen in this project
 
@@ -30,6 +31,7 @@ Everything inside a SQL string compiles. Real bugs found so far, so check these 
 - A log line placed after `return` never runs. When a debug line does not appear, check that it is reachable before suspecting the logger.
 - Save and load paths must come from one helper (`userDataFolder()`); one side keeping a relative path means the file is written but never read.
 - A one-character typo in logic (`unit == 1` for `unit == i`, `/` for `-`) compiles and gives plausible but wrong output; layout and ordering logic gets unit tests that check exact positions, not just "it ran".
+- A lambda that reads local variables needs a capture list (`[&]`). A comparator written `[]` compiled while it used none and failed with C3493/C2326 the moment it started reading `unitBirth`, `members` and `input`.
 - Pure logic that must be tested (`fitRectToDisplays`) lives in its own `.cpp` with no SDL, ImGui or logger includes, and is added to both the `app` and `whp_tests` targets.
 
 ## Quick schema check
@@ -41,13 +43,14 @@ Extract the raw string from `schema.h`, feed it to `sqlite3` line by line with `
 - No `&&`, `||` or stray `=` inside `CHECK`; build expected sets first.
 - Guard `REQUIRE(v.size() ...)` before indexing.
 - Remember a test that saves a child must save its parent source/person first (FK failures).
+- A test that pins old behaviour (`CHECK_FALSE(sortValue.has_value())`) fails when the behaviour is changed on purpose. Rewrite it to say what is now true, and keep the part it was really about (there, that calendar and quality stay blank). When a change makes a value appear that was empty before, search the tests for "blank", "empty" and `has_value`.
 - Helpers: `testutil::saveSource`, `saveSourceWithCitation`, `makeHebrewDate`, `checkHebrewDate`.
 
 ## ImGui
 
 - Every `BeginTabItem` that returns true needs `EndTabItem`; every `PushID` needs `PopID` on all paths. "Missing PopID()" usually means one of those.
 - `BeginMenu` returns true only while that menu is open, so a missing `EndMenu()` inside its braces runs fine until you hover the menu, then ImGui's assert aborts the debug build ("abort() has been called", nothing in the log). Same rule for every `if (BeginX(...))`: the matching `EndX()` goes inside the braces, after the items. A nested submenu needs its own `EndMenu()`.
-- `BeginChild` always needs `EndChild`, even when it returns false.
+- `BeginChild` always needs `EndChild`, even when it returns false. `BeginDisabled` and `EndDisabled` are paired around each widget they cover (the Children tab Up and Down buttons).
 - Request/response between `Window` and `App`: the Window sets a pending request, `App` consumes it, queries the DB and pushes results back (`setX`). Used for references, a person's events and a source's events.
 - Owner enums so only the owning editor renders nested popups.
 - Nested modals must be rendered INSIDE the parent popup's scope (Person editor -> Event Editor -> Citation Editor -> Date editor). When a button in one popup opens another, render the target BEFORE the opener in the frame (the Event Editor before the Add Existing Event picker) so the opener has closed by the time the target opens.
@@ -80,6 +83,14 @@ Pitfalls found while making the first release:
 - An editor autocomplete can change a CMake word (`set(CPACK_GENERATOR FindBZip2)` instead of `ZIP`); CPack then fails with "Could not create CPack generator". `CPackConfig.cmake` in the build folder shows what CPack was actually given.
 - DLLs are installed with `install(FILES $<TARGET_RUNTIME_DLLS:app> DESTINATION .)`; the runtime with `InstallRequiredSystemLibraries`, after `CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION` is set to `.`. `include(CPack)` stays last in the root file.
 - ImGui keeps the `IniFilename` pointer instead of copying the text. The path lives in a `Window` member (`imguiIniPath_`) so it outlives the ImGui context; `Window` must not be copied.
+
+## Migration fixtures
+
+- `tests/fixtures/v9_family.db` (small) and `v9_rich.db` (23 people, events, places, citations, notes, links, plus hand-entered Hebrew, range and BC dates). The path comes from the compile definition `WHP_TEST_FIXTURES`.
+- Tests copy a fixture to a temp file before opening it. NEVER open a fixture in the app or from a test directly: opening upgrades the file in place and writes a `.bak` beside it.
+- Fixtures hold fake data only; the repository is public. Keep a project folder in your test area for trying things in the app.
+- `v9_rich.db` contains legacy rows on purpose (imported dates with no sort value, and hand-made dates whose original text is " (missing)", issues #1 and #2). Use a freshly imported project to test anything that depends on sort values.
+- A new fixture is only worth adding for a schema version that has shipped to real data.
 
 ## Folder rules for this project
 

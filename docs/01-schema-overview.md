@@ -1,10 +1,10 @@
-# WHP Program - Database Schema Overview (v9, frozen baseline)
+# WHP Program - Database Schema Overview (v10)
 
-Source of truth: `libs/storage/src/schema.h` (`kSchemaVersion = 9`, run through `exec(kSchemaSql)` in `database.cpp`).
+Source of truth: `libs/storage/src/schema.h` (`kSchemaVersion = 10`, run through `exec(kSchemaSql)` in `database.cpp`).
 `PRAGMA user_version` is set to `kSchemaVersion` when a database is created (table count == 0).
 `PRAGMA foreign_keys = ON` is always set.
 
-## Table groups (47 tables + indexes)
+## Table groups (50 tables + indexes)
 
 | Group | Tables |
 |---|---|
@@ -16,11 +16,12 @@ Source of truth: `libs/storage/src/schema.h` (`kSchemaVersion = 9`, run through 
 | Places | `places`, `place_names`, `place_jurisdictions`, `place_urls`, `place_notes`, `place_citations` |
 | Agents | `agents`, `agent_names`, `agent_emails`, `agent_phones`, `agent_addresses` |
 | Documents | `documents`, `document_notes` |
+| Groups and custom types (v10) | `people_groups`, `people_group_members`, `custom_types` |
 
 ## Id schemes
 
 - **Row keys (`sourceId:localId`)**: persons, relationships, events, documents, and their owned children. The table has `row_key` (PK), `local_id`, `source_id`. `save()` takes LOCAL ids plus the source id; loads return ROW KEYS in `id` and fill `sourceId`. Exports strip prefixes with `storage::stripRowKeyPrefix`.
-- **Global ids**: sources, citations, places, agents. Places and agents imported from a file are remapped to `<sourceId>:<fileId>` so files cannot collide (see import/export doc); sources and citations keep their own ids.
+- **Global ids**: sources, citations, places, agents. Places and agents imported from a file are remapped to `<sourceId>:<fileId>` so files cannot collide (see import/export doc); sources and citations keep their own ids. A citation id from a file (`C1`) is therefore global: a second file using the same id for a different source is refused on import (see the import/export doc).
 - Events and documents are source-scoped (`source_id NOT NULL`, FK to `sources` RESTRICT). Event roles reference persons by row key and must be in the same source; a dangling role fails the import and rolls back.
 
 ## Foreign key policy
@@ -31,12 +32,30 @@ Source of truth: `libs/storage/src/schema.h` (`kSchemaVersion = 9`, run through 
 - `place_description_id` on facts and events is deliberately UNCONSTRAINED (no FK) so an import can resolve place ids after the fact; unresolved ids are cleared and the original text is kept.
 - `person_links`: `person_id` is the PRIMARY KEY (a person belongs to at most one aggregate); `aggregate_id` is a plain column. Linking an already linked person MOVES them (`ON CONFLICT(person_id) DO UPDATE`). `mergeAggregates(keep, absorb)` folds a whole group into another.
 
+## Sibling order (v10)
+
+`relationships.child_order INTEGER` is the position of a child among its siblings on a ParentChild link (NULL = not set; it is always NULL on Couple links). It is the LAST column of `relationships`, because the v10 migration appends it with `ADD COLUMN` and the equivalence test compares column order.
+- The Children tab numbers its list 1..n and every saved link of that list gets its number. A save with no order keeps the stored value (`COALESCE(excluded.child_order, relationships.child_order)`), so a re-import, which cannot carry an order, never wipes it.
+- `loadChildLinks` returns `ORDER BY child_order IS NULL, child_order, row_key`: numbered children first, the rest in key order.
+- A child's order is per link. The layout uses the smallest value over the child's parent links. Order edited from a couple's Children tab updates both parents' links; the single-parent popup updates only that parent's.
+- The three relationship SELECTs and `loadRelationshipRow` share `kRelationshipColumns`; keep the column order in one place.
+- Not exported: GEDCOM X has no sibling order.
+
+## People groups and custom types (v10, tables only)
+
+No code or UI uses these yet (issues #29 and #16).
+- `people_groups(id, name UNIQUE NOCASE, color, description, founder_person_id)`: `founder_person_id` is `ON DELETE SET NULL`, so deleting the founder keeps the group.
+- `people_group_members(group_id, person_id)`, primary key on both: `ON DELETE CASCADE` from the group and from `persons(row_key)`, so deleting a person removes their memberships. Index `idx_people_group_members_person_id`. In the Aggregate view a merged person belongs to the groups of any of their records (through `person_links`).
+- `custom_types(id, category, value, UNIQUE(category, value))`: the list behind "Other" dropdowns. The `type` columns on rows stay free text, so a custom type needs no change to existing tables.
+- All three are project-local (like agents they are not scoped to a source) and are not part of a source export; File -> Back Up Project keeps them.
+
 ## Dates (inline on every dated row)
 
 Columns: `date_original`, `date_formal`, `date_calendar`, `date_quality`, `date_sort INTEGER`.
 - `""` in calendar/quality means Gregorian/none. `date_sort` NULL means unknown.
 - **`date_sort` = Julian Day Number of the date's START**, NULL if unknown: month-only = 1st of the month, year-only = Jan 1, range/span = start, before/after/about = X. Quality does not change it.
 - Gregorian JDN: `a=(14-m)/12; yy=y+4800-a; mm=m+12*a-3; JDN = d + (153*mm+2)/5 + 365*yy + yy/4 - yy/100 + yy/400 - 32045` (2000-01-01 = 2451545).
+- Dates read from a file get `date_sort` computed from `date_formal` on import (Gregorian and Julian), unless the file carries its own `sortValue`. Rows saved before that change keep NULL; there is no repair step.
 - Non-Gregorian conversion and the backfill of `date_sort` are not written yet. Dual dating and "new year begins" stay inside the original text.
 - In SQL column lists, date columns go LAST (`kDateColumns`, `kDatePlaceholders`, `kDateUpdateSet`, `bindDate`, `readDate`).
 
@@ -54,4 +73,5 @@ Every foreign key column that is not the leading column of its primary key has a
 
 ## Known leftovers
 
+- `date_sort` is NULL on dated rows that were imported before the importer computed it (the `v9_rich.db` fixture has such rows on purpose).
 - `sources.citation` is the legacy single free-text citation. Kept: dropping it would lose data from imported files. Exported as `citations[0]`.

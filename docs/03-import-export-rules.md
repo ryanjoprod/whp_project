@@ -18,6 +18,12 @@ Order inside the transaction:
 
 Then `refreshKnownCitations()` and `knownSources_ = db_->loadAllSourceDescriptions()`.
 
+## Citation ids are global
+
+- A citation id read from a file (`C1`) is stored as is, and `citations.id` is the primary key for the whole project. `Database::importCitations` refuses an id that already belongs to a different source ("Citation id 'C1' already belongs to source 'S1'; this file uses it for source 'S2'") instead of letting an upsert take it over; nothing is saved. Two real files that both number their citations from `C1` therefore cannot share a project yet.
+- Plan, not built: store file citations as `<sourceId>:<id>` like places and rewrite the references (`remapRefs` in the parser) and strip the prefix on export. No schema change is needed (the id column and the nine foreign keys are plain text). Old rows keep their ids.
+- Whole-source citations are `CB_<sourceId>` and generated ones `C_<hash>`, so neither can collide.
+
 ## Place and agent ids
 
 - Ids are deterministic and source-scoped: `PL1` from source `S1` is stored as `S1:PL1`. Two files can both say `PL1` without colliding, and re-importing a file updates its own rows instead of duplicating them (no mapping table needed).
@@ -25,6 +31,11 @@ Then `refreshKnownCitations()` and `knownSources_ = db_->loadAllSourceDescriptio
 - References rewritten: a place's parent places, and `place.descriptionId` on every person fact, relationship fact and event. A reference to a place the file does not define is cleared (the original text stays); a parent the file does not define is dropped.
 - Places created in the app have generated ids with no prefix.
 - Agents get the same prefix. Nothing references agents yet (`author` is plain text); when a reference is added (a source's repository, say) it must be remapped in `remapPlaceAndAgentIds`.
+
+## Dates read from a file
+
+- `parseDate` keeps `original` and `formal` as written. If the file has no `sortValue` it is worked out from `formal` (Gregorian and Julian; a range sorts by its start; a formal date that cannot be read gets none). A `sortValue` in the file wins.
+- Rows imported before this change have NULL; re-importing the file into a new project fills them.
 
 ## Place hierarchy rules
 
@@ -39,10 +50,11 @@ Then `refreshKnownCitations()` and `knownSources_ = db_->loadAllSourceDescriptio
 - Places' own source references are exported with their citations (`noteRefs`).
 - `serializeSourceExport(source, persons, rels, otherSources, citations, events, places)` writes a `places` array only when there are places.
 - Not yet exported: agents, documents. GEDCOM X export is the planned safety net for migrations.
+- Never exported (project-local, v10): sibling order (`child_order`), people groups and custom types. GEDCOM X has no place for them; File -> Back Up Project keeps them, and a source re-import never erases a stored sibling order.
 
 ## App extensions to GEDCOM X (our own JSON members)
 
-- Date: `calendar`, `quality`, `sortValue`.
+- Date: `calendar`, `quality`, `sortValue` (on reading, a missing `sortValue` is computed from `formal`).
 - Event: `description`.
 - Source, citation, person: `attributes`.
 - Source `citations` array: element 0 mirrors the legacy `sources.citation` text.
@@ -58,6 +70,7 @@ Then `refreshKnownCitations()` and `knownSources_ = db_->loadAllSourceDescriptio
 
 ## Still to do
 
+- Namespace file citation ids (see "Citation ids are global") before real files from different sources are imported.
 - Agent export; document export.
 - A user-facing way to merge duplicate places.
 - A packaged project (zip of `.whproj`, `.db`, `sources/`) for portability.

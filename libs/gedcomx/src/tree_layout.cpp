@@ -264,9 +264,10 @@ namespace gedcomx {
 		for (size_t unit : discovered)
 			rows[static_cast<size_t>(personRow[unit] - topRow)].push_back(unit);
 
-		// Birth-order ket per unit. A partner who married in must not decide where the family's child
-		// stands, so use the members who are somebody's child when there are any. Unknown sorts last.
+		// Birth-order keys per unit: the saved list order first, then birth date (unknown last), then id. A partner 
+		// who married in must not decide where the family's child stands, so use the members who are somebody's child count.
 		constexpr long long kUnknownBirth = std::numeric_limits<long long>::max();
+		constexpr int kNoOrder = std::numeric_limits<int>::max();
 		std::vector<bool> isChild(count, false);
 		for (const auto& edge : input.parentChild) {
 			auto parent = s.indexOf.find(edge.first);
@@ -275,15 +276,19 @@ namespace gedcomx {
 				isChild[child->second] = true;
 		}
 		std::vector<long long> unitBirth(count, kUnknownBirth);
+		std::vector<int> unitOrder(count, kNoOrder);
 		for (size_t unit : unitIds) {
 			bool anyChild = false;
 			for (size_t p : members[unit])
 				if (isChild[p]) anyChild = true;
 			for (size_t p : members[unit]) {
 				if (anyChild && !isChild[p]) continue;
-				auto it = input.birthSort.find(input.people[p]);
-				if (it != input.birthSort.end())
-					unitBirth[unit] = std::min(unitBirth[unit], it->second);
+				auto birth = input.birthSort.find(input.people[p]);
+				if (birth != input.birthSort.end())
+					unitBirth[unit] = std::min(unitBirth[unit], birth->second);
+				auto order = input.childOrder.find(input.people[p]);
+				if (order != input.childOrder.end())
+					unitOrder[unit] = std::min(unitOrder[unit], order->second);
 			}
 		}
 
@@ -312,6 +317,7 @@ namespace gedcomx {
 			std::stable_sort(keyed.begin(), keyed.end(),
 				[&](const std::pair<long long, size_t>& a, const std::pair<long long, size_t>& b) {
 					if (a.first != b.first) return a.first < b.first;
+					if (unitOrder[a.second] != unitOrder[b.second]) return unitOrder[a.second] < unitOrder[b.second];
 					if (unitBirth[a.second] != unitBirth[b.second]) return unitBirth[a.second] < unitBirth[b.second];
 					return input.people[members[a.second][0]] < input.people[members[b.second][0]];
 			});

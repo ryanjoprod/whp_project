@@ -238,3 +238,34 @@ TEST_CASE("a sibling with no birth date goes last") {
 	CHECK(pts["b"].x < pts["c"].x);
 	CHECK(pts["c"].x < pts["a"].x);
 }
+
+TEST_CASE("an explicit child order beats birth date") {
+	gedcomx::TreeLayoutInput in;
+	in.people = { "dad", "a", "b", "c" };
+	for (const char* kid : { "a", "b", "c" })
+		in.parentChild.emplace_back("dad", kid);
+	in.birthSort = { { "a", 1000 },{ "b", 2000 },{ "c", 3000 } };
+	in.childOrder = { { "c", 1 },{ "a", 2 },{ "b", 3 } };
+
+	for (const char* root : { "a", "b", "c", "dad" }) {
+		in.rootId = root;
+		auto pts = gedcomx::layoutTree(in);
+		CHECK(pts["c"].x < pts["a"].x);
+		CHECK(pts["a"].x < pts["b"].x);
+	}
+}
+
+TEST_CASE("children with a saved order come first, the rest follow birth date") {
+	gedcomx::TreeLayoutInput in;
+	in.people = { "dad", "a", "b", "c", "d" };
+	for (const char* kid : { "a", "b", "c", "d" })
+		in.parentChild.emplace_back("dad", kid);
+	in.birthSort = { { "a", 4000 },{ "b", 1000 },{ "c", 2000 },{ "d", 3000 } };
+	in.childOrder = { { "a", 1 } };  // only a has an order
+	in.rootId = "dad";
+
+	auto pts = gedcomx::layoutTree(in);
+	CHECK(pts["a"].x < pts["b"].x);
+	CHECK(pts["b"].x < pts["c"].x);
+	CHECK(pts["c"].x < pts["d"].x);
+}
