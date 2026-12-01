@@ -32,6 +32,7 @@ namespace gedcomx {
 			std::optional<Relationship> existingLink;  // as loaded from the database, if there is one
 		};
 		std::string childId;
+		int order = 0;  // 1-based position in the editor's list; 0 = leave the stored order alone
 		ParentSlot parent[2];  // [0] = Person 1, [1] = Person 2
 	};
 

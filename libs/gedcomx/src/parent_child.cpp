@@ -48,6 +48,8 @@ namespace gedcomx {
 				link.type = kParentChildType;
 				link.person1Id = parentIds[slot];  // parent
 				link.person2Id = child.childId;  // child
+				if (child.order > 0)
+					link.childOrder = child.order;
 
 				std::erase_if(link.facts, [](const Fact& f) { return isParentageType(f.type); });
 				if (!p.parentageType.empty()) {

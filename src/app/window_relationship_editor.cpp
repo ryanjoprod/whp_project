@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <utility>
 
 #include "window.h"
 #include "id_generator.h"
@@ -237,12 +238,41 @@ void Window::renderChildrenEditorBody(const gedcomx::Person* parent1, const gedc
     ImGui::Separator();
     if (stagedChildren_.empty()) ImGui::TextDisabled("No children");
 
+    if (stagedChildren_.size() > 1 && ImGui::SmallButton("Sort by birth date")) {
+        std::stable_sort(stagedChildren_.begin(), stagedChildren_.end(),
+            [](const StagedChild& a, const StagedChild& b) {
+                const auto* fa = a.person.primaryBirthFact();
+                const auto* fb = b.person.primaryBirthFact();
+                const bool hasA = fa && fa->date.sortValue;
+                const bool hasB = fb && fb->date.sortValue;
+                if (hasA != hasB) return hasA;  // dated children first
+                if (!hasA) return false;  // both undated: keep their order
+                return *fa->date.sortValue < *fb->date.sortValue;
+            });
+    }
+
     int removeIndex = -1;
+    int moveFrom = -1;
+    int moveBy;
     for (int i = 0; i < (int)stagedChildren_.size(); ++i) {
         auto& c = stagedChildren_[i];
         ImGui::PushID(i);
 
-        ImGui::Text("%s", c.person.primaryFullText().c_str());
+        ImGui::Text("%d. %s", i + 1, c.person.primaryFullText().c_str());  // the number is saved order
+        ImGui::SameLine();
+        ImGui::BeginDisabled(i == 0);
+        if (ImGui::SmallButton("Up")) {
+            moveFrom = i;
+            moveBy = -1;
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(i + 1 == (int)stagedChildren_.size());
+        if (ImGui::SmallButton("Down")) {
+            moveFrom = i;
+            moveBy = 1;
+        }
+        ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::SmallButton("Remove")) removeIndex = i;
 
@@ -270,6 +300,9 @@ void Window::renderChildrenEditorBody(const gedcomx::Person* parent1, const gedc
         ImGui::PopID();
     }
 
+    if (moveFrom >= 0)
+        std::swap(stagedChildren_[moveFrom], stagedChildren_[moveFrom + moveBy]);
+
     if (removeIndex >= 0) {
         for (int slot = 0; slot < 2; ++slot) {
             const auto& link = stagedChildren_[removeIndex].link[slot];
@@ -281,9 +314,11 @@ void Window::renderChildrenEditorBody(const gedcomx::Person* parent1, const gedc
 
 std::vector<gedcomx::ChildLinkInput> Window::collectChildInputs(int slotCount, std::vector<gedcomx::Person>& newPersons) const {
     std::vector<gedcomx::ChildLinkInput> inputs;
+    int position = 0;
     for (const auto& c : stagedChildren_) {
         gedcomx::ChildLinkInput in;
         in.childId = storage::stripRowKeyPrefix(c.person.id, relationshipSourceId_);
+        in.order = ++position;
         if (c.isNew) {
             gedcomx::Person np = c.person;
             np.id = in.childId;  // local id for save()

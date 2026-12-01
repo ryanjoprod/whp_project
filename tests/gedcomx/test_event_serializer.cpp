@@ -2,6 +2,7 @@
 
 #include "gedcomx/parser.h"
 #include "test_helpers.h"
+#include "gedcomx/date_parts.h"
 
 TEST_CASE("A date's calendar, quality and sort value survive serrialize/parse on a fact") {
 	gedcomx::Fact fact;
@@ -22,7 +23,9 @@ TEST_CASE("A date from another program still parses, with the new fields blank")
 	CHECK(fact.date.original == "1900");
 	CHECK(fact.date.calendar == "");
 	CHECK(fact.date.quality == "");
-	CHECK_FALSE(fact.date.sortValue.has_value());
+	// The file has no sort value, so it comes from the format date (a bare year counts as 1 January).
+	REQUIRE(fact.date.sortValue.has_value());
+	CHECK(*fact.date.sortValue == *gedcomx::julianDayNumber({ 1900, 0, 0 }, ""));
 }
 
 TEST_CASE("A fact without a date writes no date key") {

@@ -142,3 +142,26 @@ TEST_CASE("parentageTypeOf reads the parentage fact") {
 	CHECK(gedcomx::parentageTypeOf(existingLink("R1", gedcomx::kStepParent)) == gedcomx::kStepParent);
 	CHECK(gedcomx::parentageTypeOf(existingLink("R2", "")).empty());
 }
+
+TEST_CASE("Child links are numbered by their position in the list") {
+	std::vector<gedcomx::ChildLinkInput> children(3);
+	children[0].childId = "A";
+	children[1].childId = "B";
+	children[2].childId = "C";
+	for (int i = 0; i < 3; ++i) {
+		children[i].order = i + 1;
+		children[i].parent[0].isParent = true;
+	}
+	children[1].parent[0].isParent = false;  // B is not a parent: no link, but B still holds position 2
+
+	int next = 0;
+	auto plan = gedcomx::planChildLinks("P1", "", children, {}, [&] { return "R" + std::to_string(++next); });
+
+	REQUIRE(plan.save.size() == 2);
+	CHECK(plan.save[0].person2Id == "A");
+	REQUIRE(plan.save[0].childOrder.has_value());
+	CHECK(*plan.save[0].childOrder == 1);
+	CHECK(plan.save[1].person2Id == "C");
+	REQUIRE(plan.save[1].childOrder.has_value());
+	CHECK(*plan.save[1].childOrder == 3);
+}

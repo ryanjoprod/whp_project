@@ -1,10 +1,11 @@
-#include "gedcomx/parser.h"
-#include "gedcomx/citation.h"
-
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <algorithm>
+
+#include "gedcomx/parser.h"
+#include "gedcomx/citation.h"
+#include "gedcomx/date_parts.h"
 
 namespace {
 	// GEDCOM X references look like "#P1" - the '#' means "local id in this
@@ -113,8 +114,16 @@ namespace {
 		d.formal = j.value("formal", "");
 		d.calendar = j.value("calendar", "");  // app extensions; absent in files from other programs
 		d.quality = j.value("quality", "");
-		if (j.contains("sortValue") && j.at("sortValue").is_number_integer())
+		if (j.contains("sortValue") && j.at("sortValue").is_number_integer()) {
 			d.sortValue = j.at("sortValue").get<long long>();
+		}
+		else if (!d.formal.empty()) {
+			// Files from other programs carry only the formal text. Work the sort value out from it, as the
+			// Date editor does (Gregorian and Julian only; a formal date we cannot read gets none).
+			const gedcomx::DateParts parts = gedcomx::fromDate(d);
+			if (parts.kind != gedcomx::DateKind::TextOnly)
+				d.sortValue = gedcomx::toDate(parts).sortValue;
+		}
 		return d;
 	}
 

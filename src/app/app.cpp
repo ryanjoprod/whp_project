@@ -963,6 +963,19 @@ void App::run() {
 						children[it->second].link[slot] = std::move(link);
 					}
 				}
+
+				auto orderOf = [](const Window::ExistingChild& c) {
+					int best = std::numeric_limits<int>::max();  // unset sorts last
+					for (const auto& link : c.link)
+						if (link && link->childOrder)
+							best = std::min(best, *link->childOrder);
+					return best;
+				};
+				std::stable_sort(children.begin(), children.end(),
+					[&](const Window::ExistingChild& a, const Window::ExistingChild& b) {
+						return orderOf(a) < orderOf(b);
+				});
+
 				window_.setExistingChildren(children);
 			}
 			catch (const std::exception& e) {
