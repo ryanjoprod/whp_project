@@ -248,3 +248,18 @@ TEST_CASE("Upgrading a v9 project keeps every row and adds empty tables") {
 		CHECK(versionOf(path + ".v9.bak") == 9);
 	}
 }
+
+TEST_CASE("An upgraded project loads its children with no order set") {
+	const auto path = copyFixture("v9_rich.db", "whp_children.db");
+	storage::Database db(path);
+
+	auto links = db.loadChildLinks("S1:P1");  // Edmund: Thomas, Rose, Agnes, Walter, in relationship-key order
+	REQUIRE(links.size() == 4);
+	const std::vector<std::string> expected = { "S1:P3", "S1:P6", "S1:P4", "S1:P5" };
+	std::vector<std::string> actual;
+	for (const auto& link : links) {
+		actual.push_back(link.person2Id);
+		CHECK_FALSE(link.childOrder.has_value());
+	}
+	CHECK(actual == expected);
+}

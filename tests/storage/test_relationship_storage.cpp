@@ -1,10 +1,41 @@
 #include <doctest/doctest.h>
 
 #include <stdexcept>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "test_helpers.h"
 #include "storage/database.h"
 #include "gedcomx/relationship.h"
+
+namespace {
+	// Saves persons "P1"..."Pn" in souce S1, and returns nothing: the tests below only need the rows to exist.
+	void savePeople(storage::Database& db, std::initializer_list<const char*> ids) {
+		for (const char* id : ids) {
+			gedcomx::Person p;
+			p.id = id;
+			db.save(p, "S1");
+		}
+	}
+
+	gedcomx::Relationship parentChild(const std::string& id, const std::string& parent, const std::string& child, std::optional<int> order) {
+		gedcomx::Relationship r;
+		r.id = id;
+		r.type = "http://gedcomx.org/ParentChild";
+		r.person1Id = parent;
+		r.person2Id = child;
+		r.childOrder = order;
+		return r;
+	}
+
+	std::vector<std::string> childIds(storage::Database& db, const std::string& parentKey) {
+		std::vector<std::string> ids;
+		for (const auto& link : db.loadChildLinks(parentKey))
+			ids.push_back(link.person2Id);
+		return ids;
+	}
+}
 
 TEST_CASE("Relationship round-trip through storage correctly") {
 	storage::Database db(":memory:");
@@ -519,4 +550,55 @@ TEST_CASE("A realtionship fact's calendar, quality and sort value round-trip") {
 	REQUIRE(loaded[0].facts.size() == 1);
 	testutil::checkHebrewDate(loaded[0].facts[0].date);
 	CHECK(loaded[0].facts[0].place.original == "Jerusalem");
+}
+
+TEST_CASE("A child order is stored and loaded back") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "P2", "P3" });
+	db.save(parentChild("R1", "P1", "P2", 4), "S1");
+	db.save(parentChild("R2", "P1", "P3", std::nullopt), "S1");
+
+	auto links = db.loadChildLinks("S1:P1");
+	REQUIRE(links.size() == 2);
+	REQUIRE(links[0].childOrder.has_value());
+	CHECK(*links[0].childOrder == 4);
+	CHECK_FALSE(links[1].childOrder.has_value());
+
+	auto forPerson = db.loadRelationshipsForPerson("S1:P2");
+	REQUIRE(forPerson.size() == 1);
+	REQUIRE(forPerson[0].childOrder.has_value());
+	CHECK(*forPerson[0].childOrder == 4);
+}
+
+TEST_CASE("Children come back in child order, unset ones last in key order") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "A", "B", "C", "D" });
+	db.save(parentChild("R1", "P1", "A", 3), "S1");
+	db.save(parentChild("R2", "P1", "B", 1), "S1");
+	db.save(parentChild("R3", "P1", "C", std::nullopt), "S1");
+	db.save(parentChild("R4", "P1", "D", 2), "S1");
+
+	const std::vector<std::string> expected = { "S1:B", "S1:D", "S1:A", "S1:C" };
+	CHECK(childIds(db, "S1:P1") == expected);
+}
+
+TEST_CASE("Saving a link without an order keeps the stored one; a new number replaces it") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "P2" });
+	db.save(parentChild("R1", "P1", "P2", 2), "S1");
+
+	db.save(parentChild("R1", "P1", "P2", std::nullopt), "S1");  // like a re-import: the file know no order
+	auto kept = db.loadChildLinks("S1:P1");
+	REQUIRE(kept.size() == 1);
+	REQUIRE(kept[0].childOrder.has_value());
+	CHECK(*kept[0].childOrder == 2);
+
+	db.save(parentChild("R1", "P1", "P2", 7), "S1");
+	auto replaced = db.loadChildLinks("S1:P1");
+	REQUIRE(replaced.size() == 1);
+	REQUIRE(replaced[0].childOrder.has_value());
+	CHECK(*replaced[0].childOrder == 7);
 }

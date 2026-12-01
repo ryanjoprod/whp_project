@@ -265,10 +265,11 @@ namespace storage {
 			std::string p1Key = rowKey(sourceId, rel.person1Id);
 			std::string p2Key = rowKey(sourceId, rel.person2Id);
 
-			upsert("INSERT INTO relationships (row_key, local_id, source_id, type, person1_id, person2_id, confidence, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+			upsert("INSERT INTO relationships (row_key, local_id, source_id, type, person1_id, person2_id, confidence, lang, child_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
 				"ON CONFLICT(row_key) "
 				"DO UPDATE SET local_id = excluded.local_id, source_id = excluded.source_id, type = excluded.type, person1_id = excluded.person1_id, "
-				"person2_id = excluded.person2_id, confidence = excluded.confidence, lang = excluded.lang;",
+				"person2_id = excluded.person2_id, confidence = excluded.confidence, lang = excluded.lang, "
+				"child_order = COALESCE(excluded.child_order, relationships.child_order);",
 				[&](sqlite3_stmt* s) {
 					bindText(s, 1, relKey);
 					bindText(s, 2, rel.id);
@@ -278,6 +279,8 @@ namespace storage {
 					bindText(s, 6, p2Key);
 					bindText(s, 7, rel.conclusion.confidence);
 					bindText(s, 8, rel.conclusion.lang);
+					if (rel.childOrder) sqlite3_bind_int(s, 9, *rel.childOrder);
+					else sqlite3_bind_null(s, 9);
 				});
 
 			saveCitationRefs("relationship_citations", "relationship_id", relKey, rel.conclusion.sources);
@@ -312,7 +315,7 @@ namespace storage {
 		std::vector<gedcomx::Relationship> loadRelationshipsForPerson(const std::string& personKey) {
 			std::vector<gedcomx::Relationship> rels;
 
-			query("SELECT row_key, local_id, source_id, type, person1_id, person2_id, confidence, lang FROM relationships WHERE person1_id = ? OR person2_id = ? ORDER BY row_key;", { personKey, personKey },
+			query(std::string("SELECT ") + kRelationshipColumns + " FROM relationships WHERE person1_id = ? OR person2_id = ? ORDER BY row_key; ", { personKey, personKey },
 				[&](sqlite3_stmt* s) {
 					rels.push_back(loadRelationshipRow(s));
 				});
@@ -323,8 +326,7 @@ namespace storage {
 		std::vector<gedcomx::Relationship> loadChildLinks(const std::string& parentKey) {
 			std::vector<gedcomx::Relationship> rels;
 
-			query("SELECT row_key, local_id, source_id, type, person1_id, person2_id, confidence, lang "
-				"FROM relationships WHERE person1_id = ? AND type = ? ORDER BY row_key;",
+			query(std::string("SELECT ") + kRelationshipColumns + " FROM relationships WHERE person1_id = ? AND type = ? ORDER BY child_order IS NULL, child_order, row_key;",
 				{ parentKey, "http://gedcomx.org/ParentChild" },
 				[&](sqlite3_stmt* s) {
 					rels.push_back(loadRelationshipRow(s));
@@ -885,7 +887,7 @@ namespace storage {
 					}
 			});
 
-			query("SELECT row_key, local_id, source_id, type, person1_id, person2_id, confidence, lang FROM  relationships WHERE source_id = ?;", { sourceId },
+			query(std::string("SELECT ") + kRelationshipColumns + " FROM  relationships WHERE source_id = ?;", { sourceId },
 				[&](sqlite3_stmt* s) {
 					gedcomx::Relationship rel = loadRelationshipRow(s);
 					rel.person1Id = stripRowKeyPrefix(rel.person1Id, sourceId);
@@ -1487,6 +1489,8 @@ namespace storage {
 			rel.facts = loadFactsForRelationship(relKey);
 			rel.conclusion.confidence = columnText(s, 6);
 			rel.conclusion.lang = columnText(s, 7);
+			if (sqlite3_column_type(s, 8) != SQLITE_NULL)
+				rel.childOrder = sqlite3_column_int(s, 8);
 			rel.conclusion.notes = loadNotesFor("relationship_notes", "relationship_id", relKey);
 			rel.conclusion.sources = loadCitationRefsFor("relationship_citations", "relationship_id", relKey);
 			
@@ -1530,6 +1534,7 @@ namespace storage {
 		static constexpr const char* kDateColumns = "date_original, date_formal, date_calendar, date_quality, date_sort";
 		static constexpr const char* kDatePlaceholders = "?, ?, ?, ?, ?";
 		static constexpr const char* kDateUpdateSet = "date_original = excluded.date_original, date_formal = excluded.date_formal, date_calendar = excluded.date_calendar, date_quality = excluded.date_quality, date_sort = excluded.date_sort";
+		static constexpr const char* kRelationshipColumns = "row_key, local_id, source_id, type, person1_id, person2_id, confidence, lang, child_order";
 
 		void bindDate(sqlite3_stmt* s, int first, const gedcomx::Date& d) {  // first is 1-based
 			bindText(s, first, d.original);
