@@ -1160,6 +1160,27 @@ namespace storage {
 			vacuumInto(target);
 		}
 
+		std::vector<CustomType> loadCustomTypes() {
+			std::vector<CustomType> out;
+			query("SELECT category, value FROM custom_types ORDER BY category, value COLLATE NOCASE;", {},
+				[&](sqlite3_stmt* s) {
+					out.push_back({
+						columnText(s, 0),
+						columnText(s, 1)
+					});
+				});
+			return out;
+		}
+
+		void saveCustomType(const std::string& category, const std::string& value) {
+			if (category.empty() || value.empty()) return;
+			exec("INSERT OR IGNORE INTO custom_types (category, value) VALUES (?, ?);", { category, value });
+		}
+
+		void deleteCustomType(const std::string& category, const std::string& value) {
+			exec("DELETE FROM custom_types WHERE category = ? AND value = ?;", { category, value });
+		}
+
 	private:
 		sqlite3* db_ = nullptr;
 		std::string path_;
@@ -1742,5 +1763,17 @@ namespace storage {
 
 	std::vector<Reference> Database::loadSourceReferences(const std::string& sourceId) {
 		return impl_->loadReferences(sourceId, true);
+	}
+
+	std::vector<CustomType> Database::loadCustomTypes() {
+		return impl_->loadCustomTypes();
+	}
+
+	void Database::saveCustomType(const std::string& category, const std::string& value) {
+		impl_->saveCustomType(category, value);
+	}
+
+	void Database::deleteCustomType(const std::string& category, const std::string& value) {
+		impl_->deleteCustomType(category, value);
 	}
 };

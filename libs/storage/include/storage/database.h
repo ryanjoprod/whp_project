@@ -58,6 +58,11 @@ namespace storage {
 		std::string citationId;  // which citation it cites; tells a source's list which one 
 	};
 
+	struct CustomType {
+		std::string category;
+		std::string value;
+	};
+
 	class Database {
 	public:
 		explicit Database(const std::string& path);
@@ -127,6 +132,11 @@ namespace storage {
 
 		// Requests methods
 		std::vector<gedcomx::Person> searchPersonsByName(const std::string& query, const std::string& sourceIdFilter = "", int limit = 20);
+
+		// Custom Types
+		std::vector<CustomType> loadCustomTypes();
+		void saveCustomType(const std::string& category, const std::string& value);  // ignore blanks and duplicates
+		void deleteCustomType(const std::string& category, const std::string& value);
 
 		// Exports
 		SourceExport gatherSourceExport(const std::string& sourceId);
