@@ -1,0 +1,26 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace gedcomx {
+	// What a type dropdown show: the built-in values, then the saved custom ones, then a last
+	// "Custom..." entry that means "type a new one".
+	struct TypeChoices {
+		std::vector<std::string> values;  // built-in + customs; does NOT include "Custom..."
+
+		int customEntryIndex() const { return (int)values.size(); }  // the "Custom..."	row
+		int count() const { return (int)values.size() + 1; }
+	};
+
+	// Built-ins first (in the order given), then customs. A custom that repeats a built-in or an
+	// earlier custom (ignoring case) is dropped, so the list never shows the same word	twice.
+	TypeChoices makeTypeChoices(const std::vector<std::string>& builtIn, const std::vector<std::string>& custom);
+
+	// The index of `stored` in the list, or customEntryIndex() if it is not there (a value typed
+	// once and never saved, or one from an imported file). Empty text also gives customEntryIndex().
+	int indexOfType(const TypeChoices& choices, const std::string& stored);
+
+	// Removes leading and trailing whitespace. A blank result means "nothing to save".
+	std::string trimType(const std::string& text);
+}

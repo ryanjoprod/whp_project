@@ -1,0 +1,46 @@
+#include <algorithm>
+#include <cctype>
+
+#include "gedcomx/type_choices.h"
+
+namespace {
+	std::string lowered(std::string s) {
+		std::transform(s.begin(), s.end(), s.begin(),
+			[](unsigned char c) {
+				return (char)std::tolower(c);
+			});
+		return s;
+	}
+}
+
+namespace gedcomx {
+	TypeChoices makeTypeChoices(const std::vector<std::string>& builtIn, const std::vector<std::string>& custom) {
+		TypeChoices choices;
+		std::vector<std::string> seen;  // lowered copies, for the duplicate check
+
+		auto add = [&](const std::string& value) {
+			const std::string key = lowered(value);
+			if (key.empty() || std::find(seen.begin(), seen.end(), key) != seen.end()) return;
+			seen.push_back(key);
+			choices.values.push_back(value);
+		};
+
+		for (const auto& v : builtIn) add(v);
+		for (const auto& v : custom) add(v);
+		return choices;
+	}
+
+	int indexOfType(const TypeChoices& choices, const std::string& stored) {
+		for (int i = 0; i < (int)choices.values.size(); ++i) {
+			if (choices.values[i] == stored) return i;
+		}
+		return choices.customEntryIndex();
+	}
+
+	std::string trimType(const std::string& text) {
+		const auto first = text.find_first_not_of(" \t\r\n");
+		if (first == std::string::npos) return "";
+		const auto last = text.find_last_not_of(" \t\r\n");
+		return text.substr(first, last - first + 1);
+	}
+}
