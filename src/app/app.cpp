@@ -76,6 +76,7 @@ void App::openProject(const std::string& whoprojPath) {
 	knownSources_ = db_->loadAllSourceDescriptions();
 	refreshKnownCitations();
 	refreshKnownPlaces();
+	refreshCustomTypes();
 
 	neighborhoodDepth_ = currentProject_->settings.neighborhoodDepth;
 	maxVisibleNodes_ = currentProject_->settings.maxVisibleNodes;
@@ -163,6 +164,7 @@ void App::closeCurrentProject() {
 	knownCitations_.clear();
 	window_.setKnownCitations(knownCitations_);
 	window_.setKnownPlaces({});
+	window_.setCustomTypes({});
 	window_.invalidateDetailsEvents();
 }
 
@@ -508,6 +510,13 @@ void App::refreshKnownCitations() {
 
 void App::refreshKnownPlaces() {
 	window_.setKnownPlaces(db_->loadAllPlaces());
+}
+
+void App::refreshCustomTypes() {
+	std::map<std::string, std::vector<std::string>> byCategory;
+	for (const auto& t : db_->loadCustomTypes())
+		byCategory[t.category].push_back(t.value);
+	window_.setCustomTypes(byCategory);
 }
 
 std::unordered_map<std::string, std::string> App::namesForEvents(const std::vector<gedcomx::Event>& events) {
@@ -1021,6 +1030,10 @@ void App::run() {
 				Logger::log(LogLevel::Error, std::string("Failed to load events for the details panel: ") + e.what());
 			}
 		}
+
+		if (db_)
+			for (const auto& [category, value] : window_.consumeCustomTypeSaves())
+				db_->saveCustomType(category, value);
 
 		if (auto change = window_.consumeEventChange()) {
 			try {

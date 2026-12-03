@@ -59,6 +59,7 @@ private:
 	void refreshKnownCitations();
 
 	void refreshKnownPlaces();
+	void refreshCustomTypes();
 
 	std::string pendingExportSourceId_;
 

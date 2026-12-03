@@ -3,13 +3,14 @@
 #include "window.h"
 #include "id_generator.h"
 
+#include "gedcomx/type_choices.h"
+
 namespace {
 	const char* kFactTypes[] = {
 		"http://gedcomx.org/Birth",
 		"http://gedcomx.org/Death",
 		"http://gedcomx.org/Marriage",
-		"http://gedcomx.org/Residence",
-		"Custom..."
+		"http://gedcomx.org/Residence"
 	};
 	const char* kGenderTypes[] = {
 		"http://gedcomx.org/Female",
@@ -17,6 +18,21 @@ namespace {
 		"http://gedcomx.org/Unknown",
 		"http://gedcomx.org/Other"
 	};
+}
+
+gedcomx::TypeChoices Window::typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const {
+	static const std::vector<std::string> none;
+	auto it = customTypes_.find(category);
+	return gedcomx::makeTypeChoices(builtIns, it != customTypes_.end() ? it->second : none);
+}
+
+void Window::rememberCustomType(const std::string& category, const std::string& value) {
+	const std::string v = gedcomx::trimType(value);
+	if (v.empty()) return;
+	auto& list = customTypes_[category];
+	if (std::find(list.begin(), list.end(), v) != list.end()) return;  // already known
+	list.push_back(v);  // shows in the dropdown at once
+	pendingCustomTypeSaves_.emplace_back(category, v);  // App saves it 
 }
 
 void Window::resetFactForm() {
@@ -209,6 +225,11 @@ void Window::renderPersonEditorNamesTab() {
 }
 
 void Window::renderPersonEditorFactsTab() {
+	const std::vector<std::string> builtIns(std::begin(kFactTypes), std::end(kFactTypes));
+	const gedcomx::TypeChoices choices = typeChoicesFor("person_fact", builtIns);
+	if (selectedFactTypeIndex_ < 0 || selectedFactTypeIndex_ > choices.customEntryIndex())
+		selectedFactTypeIndex_ = 0;  // the list can shrink (a type deleted later)
+
 	for (int i = 0; i < (int)workingPerson_.facts.size(); ++i) {
 		ImGui::PushID(i);
 		const auto& fact = workingPerson_.facts[i];
@@ -217,13 +238,7 @@ void Window::renderPersonEditorFactsTab() {
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingFactIndex_ = i;
-			selectedFactTypeIndex_ = IM_ARRAYSIZE(kFactTypes) - 1;
-			for (int t = 0; t < IM_ARRAYSIZE(kFactTypes) - 1; ++t) {
-				if (fact.type == kFactTypes[t]) {
-					selectedFactTypeIndex_ = t;
-					break;
-				}
-			}
+			selectedFactTypeIndex_ = gedcomx::indexOfType(choices, fact.type);
 			strncpy_s(factTypeCustomBuffer_, fact.type.c_str(), sizeof(factTypeCustomBuffer_) - 1);
 			strncpy_s(factDateBuffer_, fact.date.original.c_str(), sizeof(factDateBuffer_) - 1);
 			strncpy_s(factPlaceBuffer_, fact.place.original.c_str(), sizeof(factPlaceBuffer_) - 1);
@@ -244,16 +259,19 @@ void Window::renderPersonEditorFactsTab() {
 
 	ImGui::Separator();
 	ImGui::Text(editingFactIndex_ >= 0 ? "Edit Fact" : "Add Fact");
-	if (ImGui::BeginCombo("Type", selectedFactTypeIndex_ >= 0 &&  selectedFactTypeIndex_ < IM_ARRAYSIZE(kFactTypes)
-		? gedcomx::formatTypeUri(kFactTypes[selectedFactTypeIndex_]).c_str() : "")) {
-		for (int i = 0; i < IM_ARRAYSIZE(kFactTypes); ++i) {
-			std::string label = gedcomx::formatTypeUri(kFactTypes[i]);
-			if (ImGui::Selectable(label.c_str(), i == selectedFactTypeIndex_)) selectedFactTypeIndex_ = i;
-		}
+	auto typeLabel = [&](int i) {
+		return i < choices.customEntryIndex() ? gedcomx::formatTypeUri(choices.values[i]) : std::string("Custom...");
+	};
+	if (ImGui::BeginCombo("Type", typeLabel(selectedFactTypeIndex_).c_str())) {
+		for (int i = 0; i < choices.count(); ++i)
+			if (ImGui::Selectable(typeLabel(i).c_str(), i == selectedFactTypeIndex_))
+				selectedFactTypeIndex_ = i;
 		ImGui::EndCombo();
 	}
-	bool isCustomType = selectedFactTypeIndex_ == IM_ARRAYSIZE(kFactTypes) - 1;
-	if (isCustomType) ImGui::InputText("Custom Type URI", factTypeCustomBuffer_, sizeof(factTypeCustomBuffer_));
+	const bool isCustomType = selectedFactTypeIndex_ == choices.customEntryIndex();
+	if (isCustomType)
+		ImGui::InputText("Custom Type", factTypeCustomBuffer_, sizeof(factTypeCustomBuffer_));
+
 	// the words can be typed (a text-only date); "..." opens the Date editor for the structured form
 	if (renderDateInput("factDate", factDate_, factDateBuffer_, sizeof(factDateBuffer_), ImGui::CalcItemWidth()))
 		openDateEditor(DateEditorTarget::PersonFact, factDate_);
@@ -272,11 +290,14 @@ void Window::renderPersonEditorFactsTab() {
 	ImGui::SameLine();
 	ImGui::TextUnformatted("Linked place");
 
-	bool noCustomType = isCustomType && factTypeCustomBuffer_[0] == '\0';
+	const std::string customText = gedcomx::trimType(factTypeCustomBuffer_);
+	const bool noCustomType = isCustomType && customText.empty();
 	ImGui::BeginDisabled(noCustomType);
 	if (ImGui::Button(editingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
 		gedcomx::Fact fact = editingFactIndex_ >= 0 ? workingPerson_.facts[editingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion
-		fact.type = isCustomType ? factTypeCustomBuffer_ : kFactTypes[selectedFactTypeIndex_];
+		fact.type = isCustomType ? customText : choices.values[selectedFactTypeIndex_];
+		if (isCustomType)
+			rememberCustomType("person_fact", customText);
 		fact.date = factDate_;
 		fact.date.original = factPlaceBuffer_;
 		fact.place.descriptionId = factPlaceId_;
