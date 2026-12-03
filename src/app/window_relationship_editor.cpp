@@ -14,8 +14,7 @@ namespace {
         "http://gedcomx.org/DomesticPartnership",
         "http://gedcomx.org/Divorce",
         "http://gedcomx.org/Annulment",
-        "http://gedcomx.org/Separation",
-        "Custom..."
+        "http://gedcomx.org/Separation"
     };                              
 
     bool isCustomFactType(const std::string& type) {
@@ -336,8 +335,11 @@ std::vector<gedcomx::ChildLinkInput> Window::collectChildInputs(int slotCount, s
     return inputs;
 }
 
-void Window::renderRelationshipEditorEventsTab() {
-    constexpr int kCount = IM_ARRAYSIZE(kRelFactTypes);
+void Window::renderRelationshipEditorFactsTab() {
+    const std::vector<std::string> builtIns(std::begin(kRelFactTypes), std::end(kRelFactTypes));
+    const gedcomx::TypeChoices choices = typeChoicesFor("relationship_fact", builtIns);
+    if (relSelectedFactTypeIndex_ < 0 || relSelectedFactTypeIndex_ > choices.customEntryIndex())
+        relSelectedFactTypeIndex_ = 0;  // the list can shrink (a type deleted later)
 
     for (int i = 0; i < (int)workingRelationship_.facts.size(); ++i) {
         ImGui::PushID(i);
@@ -346,13 +348,8 @@ void Window::renderRelationshipEditorEventsTab() {
         ImGui::SameLine();
         if (ImGui::SmallButton("Edit")) {
             relEditingFactIndex_ = i;
-            relSelectedFactTypeIndex_ = kCount - 1;
-            for (int t = 0; t < kCount - 1; ++t) {
-                if (fact.type == kRelFactTypes[t]) {
-                    relSelectedFactTypeIndex_ = t;
-                    break;
-                }
-            }
+            relSelectedFactTypeIndex_ = gedcomx::indexOfType(choices, fact.type);
+
             strncpy_s(relFactTypeCustomBuffer_, fact.type.c_str(), sizeof(relFactTypeCustomBuffer_) - 1);
             strncpy_s(relFactDateBuffer_, fact.date.original.c_str(), sizeof(relFactDateBuffer_) - 1);
             strncpy_s(relFactPlaceBuffer_, fact.place.original.c_str(), sizeof(relFactPlaceBuffer_) - 1);
@@ -372,24 +369,27 @@ void Window::renderRelationshipEditorEventsTab() {
     }
 
     ImGui::Separator();
-    ImGui::Text(relEditingFactIndex_ >= 0 ? "Edit Event" : "Add Event");
-    if (ImGui::BeginCombo("Type", relSelectedFactTypeIndex_ >= 0 && relSelectedFactTypeIndex_ < kCount ? gedcomx::formatTypeUri(kRelFactTypes[relSelectedFactTypeIndex_]).c_str() : "")) {
-        for (int i = 0; i < kCount; ++i) {
-            std::string label = gedcomx::formatTypeUri(kRelFactTypes[i]);
-            if (ImGui::Selectable(label.c_str(), i == relSelectedFactTypeIndex_)) relSelectedFactTypeIndex_ = i;
-        }
+    ImGui::Text(relEditingFactIndex_ >= 0 ? "Edit Fact" : "Add Fact");
+    auto typeLabel = [&](int i) {
+        return i < choices.customEntryIndex() ? gedcomx::formatTypeUri(choices.values[i]) : std::string("Custom...");
+    };
+    if (ImGui::BeginCombo("Type", typeLabel(relSelectedFactTypeIndex_).c_str())) {
+        for (int i = 0; i < choices.count(); ++i)
+            if (ImGui::Selectable(typeLabel(i).c_str(), i == relSelectedFactTypeIndex_))
+                relSelectedFactTypeIndex_ = i;
         ImGui::EndCombo();
     }
-    bool isCustomType = relSelectedFactTypeIndex_ == kCount - 1;
+
+    const bool isCustomType = relSelectedFactTypeIndex_ == choices.customEntryIndex();
     if (isCustomType)
-        ImGui::InputText("Custom Type URI", relFactTypeCustomBuffer_, sizeof(relFactTypeCustomBuffer_));
+        ImGui::InputText("Custom Type", relFactTypeCustomBuffer_, sizeof(relFactTypeCustomBuffer_));
 
     if (renderDateInput("relFactDate", relFactDate_, relFactDateBuffer_, sizeof(relFactDateBuffer_), ImGui::CalcItemWidth()))
         openDateEditor(DateEditorTarget::RelationshipFact, relFactDate_);
     ImGui::SameLine();
     ImGui::TextUnformatted("Date");
 
-    ImGui::InputText("Place", relFactPlaceBuffer_, sizeof(relFactTypeCustomBuffer_));  // what the source says
+    ImGui::InputText("Place", relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_));  // what the source says
     if (renderPlacePicker("##relFactPlace", relFactPlaceId_, nullptr, ImGui::CalcItemWidth() - 60.0f)) {
         if (relFactPlaceBuffer_[0] == '\0')
             strncpy_s(relFactPlaceBuffer_, placeTitleById(relFactPlaceId_).c_str(), _TRUNCATE);
@@ -401,11 +401,18 @@ void Window::renderRelationshipEditorEventsTab() {
     ImGui::SameLine();
     ImGui::TextUnformatted("Linked place");
 
-    bool noCustomType = isCustomType && relFactTypeCustomBuffer_[0] == '\0';
+    const std::string customText = gedcomx::trimType(relFactTypeCustomBuffer_);
+    bool noCustomType = isCustomType && customText.empty();
     ImGui::BeginDisabled(noCustomType);
-    if (ImGui::Button(relEditingFactIndex_ >= 0 ? "Update Event" : "Add Event")) {
+    if (ImGui::Button(relEditingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
         gedcomx::Fact fact = relEditingFactIndex_ >= 0 ? workingRelationship_.facts[relEditingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion 
-        fact.type = isCustomType ? relFactTypeCustomBuffer_ : kRelFactTypes[relSelectedFactTypeIndex_];
+        std::string chosenType = customText;
+        if (isCustomType) {
+            const std::string builtIn = gedcomx::findBuiltIn(builtIns, customText);
+            if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
+            else rememberCustomType("relationship_fact", customText);  // genuinely new: save it
+        }
+        fact.type = isCustomType ? chosenType : choices.values[relSelectedFactTypeIndex_];
         fact.date = relFactDate_;
         fact.place.original = relFactPlaceBuffer_;
         fact.place.descriptionId = relFactPlaceId_;
@@ -496,8 +503,8 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
                 renderRelationshipEditorChildrenTab();
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("Events")) {
-                renderRelationshipEditorEventsTab();
+            if (ImGui::BeginTabItem("Facts")) {
+                renderRelationshipEditorFactsTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Citations")) {

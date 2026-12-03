@@ -533,7 +533,7 @@ private:
 
 	void renderRelationshipEditorTopStrip(const std::vector<gedcomx::SourceDescription>& knownSources);
 	void renderRelationshipEditorChildrenTab();
-	void renderRelationshipEditorEventsTab();
+	void renderRelationshipEditorFactsTab();
 	void renderRelationshipEditorCitationsTab(const std::vector<gedcomx::SourceDescription>& knownSources);
 	void renderRelationshipEditorAttributesTab();
 
