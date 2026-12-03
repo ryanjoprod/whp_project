@@ -295,9 +295,13 @@ void Window::renderPersonEditorFactsTab() {
 	ImGui::BeginDisabled(noCustomType);
 	if (ImGui::Button(editingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
 		gedcomx::Fact fact = editingFactIndex_ >= 0 ? workingPerson_.facts[editingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion
-		fact.type = isCustomType ? customText : choices.values[selectedFactTypeIndex_];
-		if (isCustomType)
-			rememberCustomType("person_fact", customText);
+		std::string chosenType = customText;
+		if (isCustomType) {
+			const std::string builtIn = gedcomx::findBuiltIn(builtIns, customText);
+			if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
+			else rememberCustomType("person_fact", customText);  // genuinely new: save it
+		}
+		fact.type = isCustomType ? chosenType : choices.values[selectedFactTypeIndex_];
 		fact.date = factDate_;
 		fact.date.original = factPlaceBuffer_;
 		fact.place.descriptionId = factPlaceId_;

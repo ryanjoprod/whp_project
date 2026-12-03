@@ -47,3 +47,22 @@ TEST_CASE("trimType strips outer whitespace and keeps inner spaces") {
 	CHECK(trimType("   ") == "");
 	CHECK(trimType("") == "");
 }
+
+TEST_CASE("findBuiltIn matches the short form and the full value, ignoring case") {
+	const std::vector<std::string> builtIns = { "http://gedcomx.org/Birth", "http://gedcomx.org/Death" };
+	CHECK(gedcomx::findBuiltIn(builtIns, "birth") == "http://gedcomx.org/Birth");
+	CHECK(gedcomx::findBuiltIn(builtIns, "DEATH") == "http://gedcomx.org/Death");
+	CHECK(gedcomx::findBuiltIn(builtIns, "http://gedcomx.org/Birth") == "http://gedcomx.org/Birth");
+}
+
+TEST_CASE("findBuiltIn returns nothin for a new type or blank text") {
+	const std::vector<std::string> builtIns = { "http://gedcomx.org/Birth" };
+	CHECK(gedcomx::findBuiltIn(builtIns, "Pilgrimage") == "");
+	CHECK(gedcomx::findBuiltIn(builtIns, "") == "");
+}
+
+TEST_CASE("A custom that matches a built-in's short form is droppedfrom the choices") {
+	const auto c = gedcomx::makeTypeChoices({ "http://gedcomx.org/Birth" }, { "Birth", "Pilgrimage" });
+	const std::vector<std::string> expected = { "http://gedcomx.org/Birth", "Pilgrimage" };
+	CHECK(c.values == expected);
+}

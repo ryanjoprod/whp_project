@@ -19,7 +19,7 @@ namespace gedcomx {
 		std::vector<std::string> seen;  // lowered copies, for the duplicate check
 
 		auto add = [&](const std::string& value) {
-			const std::string key = lowered(value);
+			const std::string key = lowered(formatTypeUri(value));
 			if (key.empty() || std::find(seen.begin(), seen.end(), key) != seen.end()) return;
 			seen.push_back(key);
 			choices.values.push_back(value);
@@ -42,5 +42,13 @@ namespace gedcomx {
 		if (first == std::string::npos) return "";
 		const auto last = text.find_last_not_of(" \t\r\n");
 		return text.substr(first, last - first + 1);
+	}
+
+	std::string findBuiltIn(const std::vector<std::string>& builtIn, const std::string& text) {
+		const std::string key = lowered(text);
+		if (key.empty()) return "";
+		for (const auto b : builtIn)
+			if (lowered(b) == key || lowered(formatTypeUri(b)) == key) return b;
+		return "";
 	}
 }

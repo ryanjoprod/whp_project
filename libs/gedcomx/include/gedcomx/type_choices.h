@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "gedcomx/fact.h"
+
 namespace gedcomx {
 	// What a type dropdown show: the built-in values, then the saved custom ones, then a last
 	// "Custom..." entry that means "type a new one".
@@ -23,4 +25,8 @@ namespace gedcomx {
 
 	// Removes leading and trailing whitespace. A blank result means "nothing to save".
 	std::string trimType(const std::string& text);
+
+	// If `text` is a built-in written another way ("birth" for "http://gedcomx.org/Birth"), returns the
+	// built-in's own value; otherwise "". Compares the full value and its short form, ignoring case.
+	std::string findBuiltIn(const std::vector<std::string>& builtIn, const std::string& text);
 }
