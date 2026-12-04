@@ -16,7 +16,7 @@ namespace {
 		"http://gedcomx.org/Emigration", "http://gedcomx.org/Engagement", "http://gedcomx.org/Funeral",
 		"http://gedcomx.org/Immigration", "http://gedcomx.org/LandTransaction", "http://gedcomx.org/Marriage",
 		"http://gedcomx.org/MilitaryAward", "http://gedcomx.org/MilitaryDischarge", "http://gedcomx.org/Naturalization",
-		"http://gedcomx.org/Ordination", "http://gedcomx.org/Retirement", "Custom..."
+		"http://gedcomx.org/Ordination", "http://gedcomx.org/Retirement"
 	};
 
 	constexpr const char* kEventRoles[] = {
@@ -40,6 +40,11 @@ namespace {
 		if (!e.place.original.empty()) text += ", " + e.place.original;
 		if (!e.description.empty()) text += " - " + e.description;
 		return text;
+	}
+
+	const std::vector<std::string>& eventTypeBuiltIns() {
+		static const std::vector<std::string> v(std::begin(kEventTypes), std::end(kEventTypes));
+		return v;
 	}
 }
 
@@ -159,12 +164,8 @@ void Window::openEventEditor(const gedcomx::Event* existing) {
 	workingEvent_ = existing ? *existing : gedcomx::Event();
 	workingEvent_.sourceId = workingPerson_.sourceId;
 
-	eventTypeIndex_ = 0;  // a new event starts as the first type
-	if (!workingEvent_.type.empty()) {
-		eventTypeIndex_ = IM_ARRAYSIZE(kEventTypes) - 1;  // custom unless it matches one
-		for (int i = 0; i < IM_ARRAYSIZE(kEventTypes) - 1; ++i)
-			if (workingEvent_.type == kEventTypes[i]) eventTypeIndex_ = i;
-	}
+	const gedcomx::TypeChoices typeChoices = typeChoicesFor("event", eventTypeBuiltIns());
+	eventTypeIndex_ = workingEvent_.type.empty() ? 0 : gedcomx::indexOfType(typeChoices, workingEvent_.type);
 	copyText(eventTypeCustomBuffer_, sizeof(eventTypeCustomBuffer_), workingEvent_.type);
 	copyText(eventDescriptionBuffer_, sizeof(eventDescriptionBuffer_), workingEvent_.description);
 
@@ -196,8 +197,15 @@ void Window::openEventEditor(const gedcomx::Event* existing) {
 
 std::string Window::collectEvent(gedcomx::Event& out) const {
 	out = workingEvent_;  // keeps the id, other people's roles, confidence and language
-	const bool customType = eventTypeIndex_ == IM_ARRAYSIZE(kEventTypes) - 1;
-	out.type = customType ? eventTypeCustomBuffer_ : kEventTypes[eventTypeIndex_];
+	const gedcomx::TypeChoices typeChoices = typeChoicesFor("event", eventTypeBuiltIns());
+	if (eventTypeIndex_ == typeChoices.customEntryIndex()) {
+		const std::string typed = gedcomx::trimType(eventTypeCustomBuffer_);
+		const std::string builtIn = gedcomx::findBuiltIn(eventTypeBuiltIns(), typed);
+		out.type = builtIn.empty() ? typed : builtIn;  // "baptism" becomes the standard Baptism
+	}
+	else if (eventTypeIndex_ >= 0 && eventTypeIndex_ < typeChoices.customEntryIndex()) {
+		out.type = typeChoices.values[eventTypeIndex_];
+	}
 	out.description = eventDescriptionBuffer_;
 	out.date = eventDate_;
 	out.place.original = eventPlaceBuffer_;
@@ -234,15 +242,24 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 		if (others > 0)
 			ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "Shared with %d oter %s: changes to the event apply to all of them.", others, others == 1 ? "person" : "people");
 
+		const gedcomx::TypeChoices typeChoices = typeChoicesFor("event", eventTypeBuiltIns());
+		if (eventTypeIndex_ < 0 || eventTypeIndex_ > typeChoices.customEntryIndex()) eventTypeIndex_ = 0;
+		auto typeLabel = [&](int i) {
+			return i < typeChoices.customEntryIndex()
+				? gedcomx::formatTypeUri(typeChoices.values[i])
+				: std::string("Custom...");
+		};
+
 		ImGui::SetNextItemWidth(260.0f);
-		if (ImGui::BeginCombo("Type", gedcomx::formatTypeUri(kEventTypes[eventTypeIndex_]).c_str())) {
-			for (int i = 0; i < IM_ARRAYSIZE(kEventTypes); ++i)
-				if (ImGui::Selectable(gedcomx::formatTypeUri(kEventTypes[i]).c_str(), i == eventTypeIndex_)) eventTypeIndex_ = i;
+		if (ImGui::BeginCombo("Type", typeLabel(eventTypeIndex_).c_str())) {
+			for (int i = 0; i < typeChoices.count(); ++i)
+				if (ImGui::Selectable(typeLabel(i).c_str(), i == eventTypeIndex_))
+					eventTypeIndex_ = i;
 			ImGui::EndCombo();
 		}
-		if (eventTypeIndex_ == IM_ARRAYSIZE(kEventTypes) - 1) {
+		if (eventTypeIndex_ == typeChoices.customEntryIndex()) {
 			ImGui::SetNextItemWidth(260.0f);
-			ImGui::InputText("Custom type URI", eventTypeCustomBuffer_, sizeof(eventTypeCustomBuffer_));
+			ImGui::InputText("Custom type", eventTypeCustomBuffer_, sizeof(eventTypeCustomBuffer_));
 		}
 
 		if (renderDateInput("eventDate", eventDate_, eventDateBuffer_, sizeof(eventDateBuffer_), 260.0f))
@@ -295,7 +312,7 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 					++shown;
 				}
 				if (shown == 0)
-					ImGui::TextDisabled("Nobody else is in this event yet. Add people from their own editorw with \"Add existing event...\".");
+					ImGui::TextDisabled("Nobody else is in this event yet. Add people from their own editor with \"Add existing event...\".");
 			});
 			tab("Notes", [&] { renderEditableNotes(eventNotes_); });
 			tab("Citations", [&] { renderCitationRefs(CitationEditorOwner::Event, workingEvent_.conclusion.sources, knownSources); });
@@ -308,6 +325,8 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 		ImGui::BeginDisabled(!error.empty());
 		if (ImGui::Button("OK")) {
 			gedcomx::Event e = preview;
+			if (eventTypeIndex_ == typeChoices.customEntryIndex() && gedcomx::findBuiltIn(eventTypeBuiltIns(), e.type).empty())
+				rememberCustomType("event", e.type);  // genuinely new: save it
 			if (e.id.empty()) e.id = idgen::generateLocalId("E_");
 			eventChangeResult_ = EventChange{ e, e.sourceId, eventEditorPersonKey_ };
 			showEventEditor_ = false;
