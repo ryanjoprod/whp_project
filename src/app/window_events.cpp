@@ -21,7 +21,7 @@ namespace {
 
 	constexpr const char* kEventRoles[] = {
 		"http://gedcomx.org/Principal", "http://gedcomx.org/Participant",
-		"http://gedcomx.org/Official", "http://gedcomx.org/Witness", "Custom..."
+		"http://gedcomx.org/Official", "http://gedcomx.org/Witness"
 	};
 
 	void copyText(char* dest, size_t size, const std::string& text) {
@@ -44,6 +44,11 @@ namespace {
 
 	const std::vector<std::string>& eventTypeBuiltIns() {
 		static const std::vector<std::string> v(std::begin(kEventTypes), std::end(kEventTypes));
+		return v;
+	}
+
+	const std::vector<std::string>& eventRoleBuiltIns() {
+		static const std::vector<std::string> v(std::begin(kEventRoles), std::end(kEventRoles));
 		return v;
 	}
 }
@@ -166,7 +171,7 @@ void Window::openEventEditor(const gedcomx::Event* existing) {
 
 	const gedcomx::TypeChoices typeChoices = typeChoicesFor("event", eventTypeBuiltIns());
 	eventTypeIndex_ = workingEvent_.type.empty() ? 0 : gedcomx::indexOfType(typeChoices, workingEvent_.type);
-	copyText(eventTypeCustomBuffer_, sizeof(eventTypeCustomBuffer_), workingEvent_.type);
+	copyText(eventTypeCustomBuffer_, sizeof(eventTypeCustomBuffer_), eventTypeIndex_ == typeChoices.customEntryIndex() ? workingEvent_.type : std::string());
 	copyText(eventDescriptionBuffer_, sizeof(eventDescriptionBuffer_), workingEvent_.description);
 
 	eventDate_ = workingEvent_.date;
@@ -179,17 +184,16 @@ void Window::openEventEditor(const gedcomx::Event* existing) {
 		if (workingEvent_.roles[i].personId == eventEditorPersonKey_)
 			eventMyRoleIndex_ = i;
 
-	// Joinging an existing event defaults to Participant; starting a new one, to Principal
+	// Joining an existing event defaults to Participant; starting a new one, to Principal
 	std::string roleType = existing ? "http://gedcomx.org/Participant" : "http://gedcomx.org/Principal";
 	std::string roleDetails;
 	if (eventMyRoleIndex_ >= 0) {
 		roleType = workingEvent_.roles[eventMyRoleIndex_].type;
 		roleDetails = workingEvent_.roles[eventMyRoleIndex_].details;
 	}
-	eventRoleIndex_ = IM_ARRAYSIZE(kEventRoles) - 1;
-	for (int i = 0; i < IM_ARRAYSIZE(kEventRoles) - 1; ++i)
-		if (roleType == kEventRoles[i]) eventRoleIndex_ = i;
-	copyText(eventRoleCustomBuffer_, sizeof(eventRoleCustomBuffer_), roleType);
+	const gedcomx::TypeChoices roleChoices = typeChoicesFor("event_role", eventRoleBuiltIns());
+	eventRoleIndex_ = gedcomx::indexOfType(roleChoices, roleType);
+	copyText(eventRoleCustomBuffer_, sizeof(eventRoleCustomBuffer_), eventRoleIndex_ == roleChoices.customEntryIndex() ? roleType : std::string());
 	copyText(eventRoleDetailsBuffer_, sizeof(eventRoleDetailsBuffer_), roleDetails);
 
 	fillEditableNotes(eventNotes_, workingEvent_.conclusion.notes);
@@ -212,10 +216,17 @@ std::string Window::collectEvent(gedcomx::Event& out) const {
 	out.place.descriptionId = eventPlaceId_;
 	out.conclusion.notes = collectNotes(eventNotes_);
 
-	const bool customRole = eventRoleIndex_ == IM_ARRAYSIZE(kEventRoles) - 1;
+	const gedcomx::TypeChoices roleChoices = typeChoicesFor("event_role", eventRoleBuiltIns());
 	gedcomx::EventRole role = eventMyRoleIndex_ >= 0 ? workingEvent_.roles[eventMyRoleIndex_] : gedcomx::EventRole{};  // keeps its notes and citations
 	role.personId = eventEditorPersonKey_;
-	role.type = customRole ? eventRoleCustomBuffer_ : kEventRoles[eventRoleIndex_];
+	if (eventRoleIndex_ == roleChoices.customEntryIndex()) {
+		const std::string typed = gedcomx::trimType(eventRoleCustomBuffer_);
+		const std::string builtIn = gedcomx::findBuiltIn(eventRoleBuiltIns(), typed);
+		role.type = builtIn.empty() ? typed : builtIn;  // "witness" becomes the standard Witness
+	}
+	else if (eventRoleIndex_ >= 0 && eventRoleIndex_ < roleChoices.customEntryIndex()) {
+		role.type = roleChoices.values[eventRoleIndex_];
+	}
 	role.details = eventRoleDetailsBuffer_;
 	if (eventMyRoleIndex_ >= 0)
 		out.roles[eventMyRoleIndex_] = role;
@@ -240,7 +251,7 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 		for (const auto& role : workingEvent_.roles)
 			if (role.personId != eventEditorPersonKey_) ++others;
 		if (others > 0)
-			ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "Shared with %d oter %s: changes to the event apply to all of them.", others, others == 1 ? "person" : "people");
+			ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "Shared with %d other %s: changes to the event apply to all of them.", others, others == 1 ? "person" : "people");
 
 		const gedcomx::TypeChoices typeChoices = typeChoicesFor("event", eventTypeBuiltIns());
 		if (eventTypeIndex_ < 0 || eventTypeIndex_ > typeChoices.customEntryIndex()) eventTypeIndex_ = 0;
@@ -280,16 +291,27 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 		ImGui::SameLine();
 		ImGui::TextUnformatted("Linked place");
 
+		const gedcomx::TypeChoices roleChoices = typeChoicesFor("event_role", eventRoleBuiltIns());
+		if (eventRoleIndex_ < 0 || eventRoleIndex_ > roleChoices.customEntryIndex())
+			eventRoleIndex_ = 0;
+		auto roleLabel = [&](int i) {
+			return i < roleChoices.customEntryIndex()
+				? gedcomx::formatTypeUri(roleChoices.values[i])
+				: std::string("Custom...");
+		};
+
 		ImGui::SetNextItemWidth(260.0f);
-		if (ImGui::BeginCombo("Role", gedcomx::formatTypeUri(kEventRoles[eventRoleIndex_]).c_str())) {
-			for (int i = 0; i < IM_ARRAYSIZE(kEventRoles); ++i)
-				if (ImGui::Selectable(gedcomx::formatTypeUri(kEventRoles[i]).c_str(), i == eventRoleIndex_)) eventRoleIndex_ = i;
+		if (ImGui::BeginCombo("Role", roleLabel(eventRoleIndex_).c_str())) {
+			for (int i = 0; i < roleChoices.count(); ++i)
+				if (ImGui::Selectable(roleLabel(i).c_str(), i == eventRoleIndex_))
+					eventRoleIndex_ = i;
 			ImGui::EndCombo();
 		}
-		if (eventRoleIndex_ == IM_ARRAYSIZE(kEventRoles) - 1) {
+		if (eventRoleIndex_ == roleChoices.customEntryIndex()) {
 			ImGui::SetNextItemWidth(260.0f);
-			ImGui::InputText("Custom role URI", eventRoleCustomBuffer_, sizeof(eventRoleCustomBuffer_));
+			ImGui::InputText("Custom role", eventRoleCustomBuffer_, sizeof(eventRoleCustomBuffer_));
 		}
+
 		ImGui::SetNextItemWidth(260.0f);
 		ImGui::InputText("Role details", eventRoleDetailsBuffer_, sizeof(eventRoleDetailsBuffer_));
 		ImGui::LabelText("ID", "%s", workingEvent_.id.empty() ? "(assigned on OK)" : workingEvent_.id.c_str());
@@ -327,6 +349,11 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 			gedcomx::Event e = preview;
 			if (eventTypeIndex_ == typeChoices.customEntryIndex() && gedcomx::findBuiltIn(eventTypeBuiltIns(), e.type).empty())
 				rememberCustomType("event", e.type);  // genuinely new: save it
+			if (eventRoleIndex_ == roleChoices.customEntryIndex()) {
+				const std::string typedRole = gedcomx::trimType(eventRoleCustomBuffer_);
+				if (!typedRole.empty() && gedcomx::findBuiltIn(eventRoleBuiltIns(), typedRole).empty())
+					rememberCustomType("event_role", typedRole);  // genuinely new: save it
+			}
 			if (e.id.empty()) e.id = idgen::generateLocalId("E_");
 			eventChangeResult_ = EventChange{ e, e.sourceId, eventEditorPersonKey_ };
 			showEventEditor_ = false;
