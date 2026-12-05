@@ -66,6 +66,13 @@ Extract the raw string from `schema.h`, feed it to `sqlite3` line by line with `
 - The event-watch redraw is only for the OS resize drag. The main loop must call `App::renderFrame()` each iteration; if only the watcher draws, the UI lags by seconds and goes black when the watcher is off.
 - Never call `SDL_RenderPresent` or `ImGui::NewFrame` from a window-event handler unless the redraw guard (`allowLiveRedraw_`) says the loop is between frames.
 
+## Canvas, camera and reloads
+
+- `App::loadNeighborhood` ends by asking the window to refit the camera, so any reload throws away the user's zoom and pan. It takes a `refit` flag (default true, declared in `app.h` only). Reloads after an edit, a relationship save or a delete pass `false`; open file, re-root, project open and depth changes keep refitting because they change what is shown.
+- `Go to Person` replaces the whole visible set, so the old camera position points at nothing. It keeps the zoom and recenters on the root (`Window::requestCenterOnRoot()`, handled in `renderCanvas` after the layout has run). If the root has no position yet, the normal refit still happens. In Graph mode new nodes start near the origin and settle, so centering is approximate; Tree mode is exact.
+- The stats overlay (View, Layer, People, Relationships, Sources) is drawn straight onto the canvas draw list at the end of `renderCanvas`. People and Relationships are the visible counts; Sources is every source in the project. The Layer text comes from `viewMode_` and `viewModeSourceId_`.
+- A new default argument lives only in the header declaration; repeating it in the `.cpp` is an error, and leaving the new parameter out of the `.cpp` is another LNK2019. A missing comma between arguments (`neighborhoodDepth_ false`) is a plain compile error, but code completion makes it easy to miss.
+
 ## Building a release
 
 A release is the `windows-release` preset (Release, `/O2`, `NDEBUG`). Never ship anything from the Debug folder: it is slower and needs the Debug runtime.

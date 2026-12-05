@@ -237,6 +237,15 @@ void Window::renderCanvas(
         }
     }
 
+    if (centerOnRoot_) {
+        auto it = nodePositions_.find(rootPersonId_);
+        if (it != nodePositions_.end()) {
+            camera_.setState(it->second, camera_.zoom());  // offset = world point at viewport center
+            needsRefit_ = false;  // skip the refit that loadNeighborhood asked for
+        }
+        centerOnRoot_ = false;
+    }
+
     if (needsRefit_ && !people.empty()) {
         ImVec2 minB(FLT_MAX, FLT_MAX), maxB(-FLT_MAX, -FLT_MAX);
         for (const auto& person : people) {
@@ -430,6 +439,40 @@ void Window::renderCanvas(
             ImVec2 textSize = ImGui::CalcTextSize(label.c_str());
             ImVec2 textPos(screenPos.x - textSize.x * 0.5f, screenPos.y - textSize.y * 0.5);
             drawList->AddText(textPos, IM_COL32(255, 255, 255, 255), label.c_str());
+        }
+    }
+
+    // Stats overlay, upper right of the canvas
+    {
+        std::string layerName = "All sources";
+        if (viewMode_ == ViewMode::Aggregate) {
+            layerName = "Aggregate";
+        }
+        else if (viewMode_ == ViewMode::SingleSource) {
+            layerName = viewModeSourceId_;  // fallback if the source isn't in the list
+            for (const auto& source : knownSources) {
+                if (source.id == viewModeSourceId_) {
+                    layerName = source.primaryTitle();
+                    break;
+                }
+            }
+        }
+
+        const std::string lines[] = {
+            std::string("View: ") + (layoutMode_ == LayoutMode::Tree ? "Tree" : "Graph"),
+            std::string("Layer: ") + layerName,
+            "People: " + std::to_string(people.size()),
+            "Relationships: " + std::to_string(relationships.size()),
+            "Sources: " + std::to_string(knownSources.size())
+        };
+
+        const float pad = 10.0f;
+        float y = canvasOrigin.y + pad;
+        for (const auto& line : lines) {
+            ImVec2 size = ImGui::CalcTextSize(line.c_str());
+            drawList->AddText(ImVec2(canvasOrigin.x + canvasSize.x - size.x - pad, y),
+                IM_COL32(180, 180, 180, 255), line.c_str());
+            y += size.y + 2.0f;
         }
     }
 

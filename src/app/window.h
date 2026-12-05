@@ -108,6 +108,7 @@ public:
 	std::string consumeReRootRequest();
 	void requestRefit() { needsRefit_ = true; }
 	void setRootPerson(const std::string & id) { rootPersonId_ = id; }  // the person the view is centered on
+	void requestCenterOnRoot() { centerOnRoot_ = true; }  // keeps zoom, recent on the root person
 	
 	// File menu requests
 	void requestOpenFileDialog();
@@ -385,6 +386,7 @@ private:
 	// Camera stuff
 	Camera camera_;
 	bool needsRefit_ = true;  // set true whenever the visible node set changes
+	bool centerOnRoot_ = false;
 
 	// File menu requests
 	std::mutex openedFilesMutex_;

@@ -181,7 +181,7 @@ void App::loadPhysicsSettings() {
 	window_.setPhysicsSettings(settings);
 }
 
-void App::loadNeighborhood(const std::string& rootPersonKey, int depth) {						
+void App::loadNeighborhood(const std::string& rootPersonKey, int depth, bool refit) {						
 
 	std::unordered_set<std::string> visitedPersons;
 	std::unordered_set<std::string> visitedRelationships;
@@ -246,7 +246,7 @@ void App::loadNeighborhood(const std::string& rootPersonKey, int depth) {
 
 	evictFarthestUntilUnderCap();
 	rebuildVisibleVectors();
-	window_.requestRefit();
+	if (refit) window_.requestRefit();
 }
 
 void App::reloadNeighborhoodFresh() {
@@ -723,6 +723,7 @@ void App::run() {
 			try {
 				currentRootKey_ = *goKey;
 				reloadNeighborhoodFresh();
+				window_.requestCenterOnRoot();
 				saveProject();
 			}
 			catch (const std::exception& e) {
@@ -786,7 +787,7 @@ void App::run() {
 				}
 
 				if (!currentRootKey_.empty()) {
-					loadNeighborhood(currentRootKey_, neighborhoodDepth_);
+					loadNeighborhood(currentRootKey_, neighborhoodDepth_, false);
 				}
 				else rebuildVisibleVectors();
 			}
@@ -824,7 +825,7 @@ void App::run() {
 					visibleRelationshipsMap_.erase(r->sourceId + ":" + id);
 
 				aggregateViewDirty_ = true;
-				if (!currentRootKey_.empty()) loadNeighborhood(currentRootKey_, neighborhoodDepth_);
+				if (!currentRootKey_.empty()) loadNeighborhood(currentRootKey_, neighborhoodDepth_, false);
 				else rebuildVisibleVectors();
 			}
 			catch (const std::exception& e) {
@@ -874,7 +875,7 @@ void App::run() {
 
 				aggregateViewDirty_ = true;
 				if (!currentRootKey_.empty())
-					loadNeighborhood(currentRootKey_, neighborhoodDepth_);
+					loadNeighborhood(currentRootKey_, neighborhoodDepth_, false);
 				else
 					rebuildVisibleVectors();
 			}
