@@ -41,12 +41,12 @@ Source of truth: `libs/storage/src/schema.h` (`kSchemaVersion = 10`, run through
 - The three relationship SELECTs and `loadRelationshipRow` share `kRelationshipColumns`; keep the column order in one place.
 - Not exported: GEDCOM X has no sibling order.
 
-## People groups and custom types (v10, tables only)
+## People groups and custom types (v10)
 
-No code or UI uses these yet (issues #29 and #16).
+People groups are tables only: no code or UI yet (issue #29). Custom types are in use (issue #16, design decision 31).
 - `people_groups(id, name UNIQUE NOCASE, color, description, founder_person_id)`: `founder_person_id` is `ON DELETE SET NULL`, so deleting the founder keeps the group.
 - `people_group_members(group_id, person_id)`, primary key on both: `ON DELETE CASCADE` from the group and from `persons(row_key)`, so deleting a person removes their memberships. Index `idx_people_group_members_person_id`. In the Aggregate view a merged person belongs to the groups of any of their records (through `person_links`).
-- `custom_types(id, category, value, UNIQUE(category, value))`: the list behind "Other" dropdowns. The `type` columns on rows stay free text, so a custom type needs no change to existing tables.
+- `custom_types(id, category, value, UNIQUE(category, value))`: the saved words behind the type dropdowns. The `type` columns on rows stay free text, so a custom type needs no change to existing tables. Categories in use: `person_fact`, `relationship_fact`, `event`, `event_role`, `place`. A value is saved as typed (trimmed); removing one deletes only the dropdown entry, never the rows that use it.
 - All three are project-local (like agents they are not scoped to a source) and are not part of a source export; File -> Back Up Project keeps them.
 
 ## Dates (inline on every dated row)
