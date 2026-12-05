@@ -29,11 +29,6 @@ namespace {
 		strncpy_s(dest, size, text.c_str(), _TRUNCATE);
 	}
 
-	std::string lowered(std::string s) {
-		std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-		return s;
-	}
-
 	std::string headline(const gedcomx::Event e) {
 		std::string text = gedcomx::formatTypeUri(e.type);
 		if (!e.date.original.empty()) text += " " + e.date.original;

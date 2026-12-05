@@ -8,6 +8,8 @@
 #include <functional>
 #include <map>
 #include <utility>
+#include <algorithm>
+#include <cctype>
 
 #include <sdl3/SDL.h>
 #include <imgui.h>
@@ -30,6 +32,14 @@
 #include "camera.h"
 #include "app_settings.h"
 #include "window_state.h"
+
+inline std::string lowered(std::string s) {
+	std::transform(s.begin(), s.end(), s.begin(),
+		[](unsigned char c) {
+			return (char)std::tolower(c);
+		});
+	return s;
+}
 
 struct EditableNote {
 	std::string lang;
@@ -141,6 +151,9 @@ public:
 	// actual values and decides what to do with a change (e.g. re-root)
 	std::optional<int> consumeNeighborhoodDepthChange();
 	std::optional<size_t> consumeMaxVisibleNodesChange();
+
+	// A text box that suggests matching words in a list under it. Returns true when the text changed.
+	bool renderSuggestInput(const char* id, char* buffer, size_t size, const std::vector<std::string>& suggestions, float width);
 
 	// Modal window methods
 	void renderCreationModals(const std::vector<gedcomx::SourceDescription>& knownSources);

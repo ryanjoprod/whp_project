@@ -239,3 +239,43 @@ void Window::endFrame() {
 	// SDL_RenderPresent(renderer_);
 	if (!SDL_RenderPresent(renderer_)) Logger::log(LogLevel::Error, std::string("RenderPresent failed: ") + SDL_GetError());
 }
+
+// A text box that suggests matching words in a list under it. Returns true when the text changed.
+bool Window::renderSuggestInput(const char* id, char* buffer, size_t size, const std::vector<std::string>& suggestions, float width) {
+	ImGui::PushID(id);
+
+	ImGui::SetNextItemWidth(width);
+	bool changed = ImGui::InputText("##input", buffer, size);
+	const bool active = ImGui::IsItemActive();
+	const bool activated = ImGui::IsItemActivated();  // true only on the frame the box gains focus
+	const ImVec2 below(ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y);
+
+	// Open when the box is clicked into, or when typing resumes after the list was closed.
+	if (activated || (changed && !ImGui::IsPopupOpen("##suggest")))
+		ImGui::OpenPopup("##suggest");
+
+	ImGui::SetNextWindowPos(below);
+	ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, 100.0f));
+	if (ImGui::BeginPopup("##suggest",
+		ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_ChildWindow)) {
+		const std::string needle = lowered(buffer);
+		int shown = 0;
+		for (const auto& s : suggestions) {
+			if (!needle.empty() && lowered(s).find(needle) == std::string::npos) continue;
+			++shown;
+			if (ImGui::Selectable(s.c_str())) {
+				strncpy_s(buffer, size, s.c_str(), _TRUNCATE);
+				changed = true;
+				ImGui::CloseCurrentPopup();
+			}
+		}
+		if (shown == 0)
+			ImGui::TextDisabled("New type: saved when you press OK");
+		if (!active && !ImGui::IsWindowFocused())
+			ImGui::CloseCurrentPopup();  // the box lost focus and the lilst is not being used
+		ImGui::EndPopup();
+	}
+
+	ImGui::PopID();
+	return changed;
+}

@@ -7,19 +7,16 @@
 #include "id_generator.h"
 
 namespace {
-	constexpr const char* kPlaceTypes[] = { "Country", "State", "Province", "County", "Township", "Parish", "District", "Cemetary", "Church", "Building", "Other" };
-
-	std::string lowered(std::string s) {
-		std::transform(s.begin(), s.end(), s.begin(),
-			[](unsigned char c) {
-				return (char)std::tolower(c);
-		});
-		return s;
-	}
+	constexpr const char* kPlaceTypes[] = { "Country", "State", "Province", "County", "Township", "Parish", "District", "Cemetery", "Church", "Building" };
 
 	void copyText(char* dest, size_t size, const std::string& text) {
 		dest[0] = '\0';
 		strncpy_s(dest, size, text.c_str(), _TRUNCATE);
+	}
+
+	const std::vector<std::string>& placeTypeBuiltIns() {
+		static const std::vector<std::string> v(std::begin(kPlaceTypes), std::end(kPlaceTypes));
+		return v;
 	}
 }
 
@@ -103,7 +100,9 @@ void Window::openPlaceEditor(PlaceEditorOwner owner, const gedcomx::PlaceDescrip
 
 std::string Window::collectPlace(gedcomx::PlaceDescription& out) const {
 	out = workingPlace_;  // keeps the id, confidence, language and citations
-	out.type = placeTypeBuffer_;
+	const std::string typedType = gedcomx::trimType(placeTypeBuffer_);
+	const std::string builtInType = gedcomx::findBuiltIn(placeTypeBuiltIns(), typedType);
+	out.type = builtInType.empty() ? typedType : builtInType;  // "country" becomes Country
 	out.code = placeCodeBuffer_;
 
 	if (std::string e = gedcomx::parseCoordinate(placeLatBuffer_, 90.0, out.latitude); !e.empty()) return "Latitude: " + e;
@@ -184,15 +183,8 @@ void Window::renderPlaceNamesTab() {
 }
 
 void Window::renderPlaceLocationTab() {
-	ImGui::SetNextItemWidth(200.0f);
-	ImGui::InputText("##type", placeTypeBuffer_, sizeof(placeTypeBuffer_));
-	ImGui::SameLine(0.0f, 4.0f);
-	if (ImGui::BeginCombo("##typePick", "", ImGuiComboFlags_NoPreview)) {
-		for (const char* t : kPlaceTypes)
-			if (ImGui::Selectable(t))
-				copyText(placeTypeBuffer_, sizeof(placeTypeBuffer_), t);
-		ImGui::EndCombo();
-	}
+	const gedcomx::TypeChoices typeChoices = typeChoicesFor("place", placeTypeBuiltIns());
+	renderSuggestInput("##type", placeTypeBuffer_, sizeof(placeTypeBuffer_), typeChoices.values, 200.0f);
 	ImGui::SameLine();
 	ImGui::TextUnformatted("Type");
 	
@@ -309,6 +301,8 @@ void Window::renderPlaceEditor(PlaceEditorOwner owner, const std::vector<gedcomx
 		ImGui::BeginDisabled(!error.empty());
 		if (ImGui::Button("OK")) {
 			gedcomx::PlaceDescription p = preview;
+			if (!p.type.empty() && gedcomx::findBuiltIn(placeTypeBuiltIns(), p.type).empty())
+				rememberCustomType("place", p.type);  // genuinely new: save it
 			if (p.id.empty())
 				p.id = idgen::generateLocalId("PL_");
 			placeSaveResult_ = p;
