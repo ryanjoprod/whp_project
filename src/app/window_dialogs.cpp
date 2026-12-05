@@ -273,6 +273,7 @@ void Window::renderCreationModals(const std::vector<gedcomx::SourceDescription>&
     renderSourceEditor(SourceEditorOwner::App);
     renderPlaceList(knownSources);
     renderPlaceEditor(PlaceEditorOwner::App, knownSources);
+    renderCustomTypeList();
 }
 
 // --- Export Modal ---

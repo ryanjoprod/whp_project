@@ -1031,9 +1031,12 @@ void App::run() {
 			}
 		}
 
-		if (db_)
+		if (db_){
 			for (const auto& [category, value] : window_.consumeCustomTypeSaves())
 				db_->saveCustomType(category, value);
+			for (const auto& [category, value] : window_.consumeCustomTypeDeletes())
+				db_->deleteCustomType(category, value);
+		}
 
 		if (auto change = window_.consumeEventChange()) {
 			try {

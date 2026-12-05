@@ -29,4 +29,10 @@ namespace gedcomx {
 	// If `text` is a built-in written another way ("birth" for "http://gedcomx.org/Birth"), returns the
 	// built-in's own value; otherwise "". Compares the full value and its short form, ignoring case.
 	std::string findBuiltIn(const std::vector<std::string>& builtIn, const std::string& text);
+
+	// The categories the app uses for custom types, in the order the Custom Types list shows them.
+	const std::vector<std::string>& customTypeCategories();
+
+	// A readable heading for a category ("person_fact" -> "Person facts"). An unknown category is shown as it is
+	std::string customTypeCategoryLabel(const std::string& category);
 }

@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include <set>
 
 #include "gedcomx/type_choices.h"
 
@@ -65,4 +66,24 @@ TEST_CASE("A custom that matches a built-in's short form is droppedfrom the choi
 	const auto c = gedcomx::makeTypeChoices({ "http://gedcomx.org/Birth" }, { "Birth", "Pilgrimage" });
 	const std::vector<std::string> expected = { "http://gedcomx.org/Birth", "Pilgrimage" };
 	CHECK(c.values == expected);
+}
+
+TEST_CASE("Category labels are readable, and an unknown category is shown as it is") {
+	CHECK(gedcomx::customTypeCategoryLabel("person_fact") == "Person facts");
+	CHECK(gedcomx::customTypeCategoryLabel("relationship_fact") == "Relationship facts");
+	CHECK(gedcomx::customTypeCategoryLabel("event") == "Events");
+	CHECK(gedcomx::customTypeCategoryLabel("event_role") == "Event roles");
+	CHECK(gedcomx::customTypeCategoryLabel("place") == "Places");
+	CHECK(gedcomx::customTypeCategoryLabel("mystery") == "mystery");
+}
+
+TEST_CASE("Every listed category has a label of its own") {
+	for (const auto& c : gedcomx::customTypeCategories())
+		CHECK(gedcomx::customTypeCategoryLabel(c) != c);
+}
+
+TEST_CASE("The categories are listed without repeats") {
+	const auto& cats = gedcomx::customTypeCategories();
+	const std::set<std::string> unique(cats.begin(), cats.end());
+	CHECK(unique.size() == cats.size());
 }

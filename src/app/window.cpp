@@ -279,3 +279,50 @@ bool Window::renderSuggestInput(const char* id, char* buffer, size_t size, const
 	ImGui::PopID();
 	return changed;
 }
+
+void Window::forgetCustomType(const std::string& category, const std::string& value) {
+	auto it = customTypes_.find(category);
+	if (it == customTypes_.end()) return;
+	auto& list = it->second;
+	list.erase(std::remove(list.begin(), list.end(), value), list.end());  // gone from the dropdowns at once
+	pendingCustomTypeDeletes_.emplace_back(category, value);  // App deletes it from the database
+}
+
+void Window::renderCustomTypeList() {
+	if (showCustomTypeList_ && !ImGui::IsPopupOpen("Custom Types"))
+		ImGui::OpenPopup("Custom Types");
+
+	ImGui::SetNextWindowSize(ImVec2(460.0f, 400.0f), ImGuiCond_Appearing);
+	if (beginModal("Custom Types", &showCustomTypeList_)) {
+		ImGui::TextWrapped("Types you added by typing a new one. Removing a type only takes it off the dropdown lists; "
+			"anything that already uses it keeps its text.");
+
+		int total = 0;
+		if (ImGui::BeginChild("##customTypeRows", ImVec2(0.0f, -(ImGui::GetFrameHeightWithSpacing() + 4.0f)))) {
+			for (const auto& category : gedcomx::customTypeCategories()) {
+				auto it = customTypes_.find(category);
+				if (it == customTypes_.end() || it->second.empty()) continue;
+
+				ImGui::SeparatorText(gedcomx::customTypeCategoryLabel(category).c_str());
+				const std::vector<std::string> values = it->second;  // a copy: Remove changes the real list
+				for (const std::string& value : values) {
+					ImGui::PushID((category + "|" + value).c_str());
+					if (ImGui::SmallButton("Remove")) forgetCustomType(category, value);
+					ImGui::SameLine();
+					ImGui::TextUnformatted(value.c_str());
+					ImGui::PopID();
+					++total;
+				}
+			}
+			if (total == 0)
+				ImGui::TextDisabled("No custom types yet.");
+		}
+		ImGui::EndChild();
+
+		if (ImGui::Button("Close")) {
+			showCustomTypeList_ = false;
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+	}
+}

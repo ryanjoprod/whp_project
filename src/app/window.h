@@ -274,6 +274,14 @@ public:
 		pendingCustomTypeSaves_.clear();
 		return saves;
 	}
+	void requestCustomTypeList() {
+		showCustomTypeList_ = true;
+	}
+	std::vector<std::pair<std::string, std::string>> consumeCustomTypeDeletes() {
+		auto deletes = std::move(pendingCustomTypeDeletes_);
+		pendingCustomTypeDeletes_.clear();
+		return deletes;
+	}
 	std::optional<gedcomx::PlaceDescription> consumePlaceSave();
 
 	// Events (shared, multi-person records)
@@ -640,6 +648,10 @@ private:
 	std::vector<std::pair<std::string, std::string>> pendingCustomTypeSaves_;  // (category, value) for App to save
 	gedcomx::TypeChoices typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const;
 	void rememberCustomType(const std::string& category, const std::string& value);
+	bool showCustomTypeList_ = false;
+	std::vector<std::pair<std::string, std::string>> pendingCustomTypeDeletes_;  // (category, value) for App to delete
+	void renderCustomTypeList();
+	void forgetCustomType(const std::string& category, const std::string& value);
 
 	bool showPlaceList_ = false;
 	char placeFilterBuffer_[128] = "";

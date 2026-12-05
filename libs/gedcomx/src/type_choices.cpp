@@ -47,8 +47,22 @@ namespace gedcomx {
 	std::string findBuiltIn(const std::vector<std::string>& builtIn, const std::string& text) {
 		const std::string key = lowered(text);
 		if (key.empty()) return "";
-		for (const auto b : builtIn)
+		for (const auto& b : builtIn)
 			if (lowered(b) == key || lowered(formatTypeUri(b)) == key) return b;
 		return "";
+	}
+
+	const std::vector<std::string>& customTypeCategories() {
+		static const std::vector<std::string> v = { "person_fact", "relationship_fact", "event", "event_role", "place" };
+		return v;
+	}
+
+	std::string customTypeCategoryLabel(const std::string& category) {
+		if (category == "person_fact") return "Person facts";
+		if (category == "relationship_fact") return "Relationship facts";
+		if (category == "event") return "Events";
+		if (category == "event_role") return "Event roles";
+		if (category == "place") return "Places";
+		return category;
 	}
 }
