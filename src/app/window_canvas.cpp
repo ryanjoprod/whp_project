@@ -9,6 +9,7 @@
 #include "window.h"
 #include "id_generator.h"
 #include "storage/database.h"
+#include "relationship_style.h"
 
 namespace {
     // Squared disatnce from point p to segment ab (all in screen space)
@@ -40,6 +41,65 @@ namespace {
 
     constexpr float kTreeSpacingX = 140.0f;  // world units per person-width of the tree layout
     constexpr float kTreeSpacingY = 120.0f;  // world units per row
+
+    ImU32 lineColorFor(whp::LineColor color) {
+        switch (color) {
+        case whp::LineColor::ParentChild:
+            return IM_COL32(214, 164, 84, 255);  // amber, as before
+        case whp::LineColor::ParentChildLight:
+            return IM_COL32(232, 208, 156, 255);
+        case whp::LineColor::CoupleEnded:
+            return IM_COL32(176, 96, 96, 255);  // muted red
+        case whp::LineColor::Couple:
+            break;
+        }
+        return IM_COL32(150, 150, 150, 255);  // gray, as before
+    }
+
+    // ImDrawList has no dashed lines, so walk the segment and draw the "on" pieces. Lengths are in screen pixels.
+    void drawPatternLine(ImDrawList* drawList, ImVec2 a, ImVec2 b, ImU32 color, float thickness, whp::LinePattern pattern) {
+        if (pattern == whp::LinePattern::Solid) {
+            drawList->AddLine(a, b, color, thickness);
+            return;
+        }
+
+        static const float dashed[] = { 8.0f, 5.0f };
+        static const float dotted[] = { 2.0f, 5.0f };
+        static const float dashDot[] = { 9.0f, 4.0f, 2.0f, 4.0f };
+        static const float longDashed[] = { 16.0f, 6.0f };
+
+        const float* seq = dashed;
+        int count = 2;
+        switch (pattern) {
+        case whp::LinePattern::Dotted:
+            seq = dotted;
+            break;
+        case whp::LinePattern::DashDot:
+            seq = dashDot;
+            count = 4;
+            break;
+        case whp::LinePattern::LongDashed:
+            seq = longDashed;
+            break;
+        default:
+            break;
+        }
+
+        const float dx = b.x - a.x, dy = b.y - a.y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (len < 1.0f) return;
+        const float ux = dx / len, uy = dy / len;
+
+        float pos = 0.0f;
+        for (int i = 0; pos < len; ++i) {
+            const float step = seq[i % count];
+            if (i % 2 == 0) {  // even slots are drawn, odd slots are gaps
+                const float end = std::min(pos + step, len);
+                drawList->AddLine(ImVec2(a.x + ux * pos, a.y + uy * pos), ImVec2(a.x + ux * end, a.y + uy * end), color, thickness);
+            }
+            pos += step;
+        }
+    }
 }
 
 void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships) {
@@ -347,9 +407,6 @@ void Window::renderCanvas(
         }
     }
 
-    const ImU32 coupleColor = IM_COL32(150, 150, 150, 255);  // gray
-    const ImU32 parentChildColor = IM_COL32(214, 164, 84, 255);  // muted amber
-
     // Tree mode: each child's parents, and which pairs are couples, so children can hang from the couple's midpoint.
     std::map<std::string, std::vector<std::string>> parentsOf;
     std::set<std::pair<std::string, std::string>> couplePairs;
@@ -373,6 +430,9 @@ void Window::renderCanvas(
         const ImVec2 a = camera_.worldToScreen(it1->second);  // person1: the parent
         const ImVec2 b = camera_.worldToScreen(it2->second);  // person2: the child
 
+        const whp::RelationshipStyle style = whp::relationshipStyleFor(rel);
+        const ImU32 lineColor = lineColorFor(style.color);
+
         if (layoutMode_ == LayoutMode::Tree) {
             const float nodeR = nodeRadius * camera_.zoom();
 
@@ -390,16 +450,16 @@ void Window::renderCanvas(
             const float childTop = b.y - nodeR;
             if (childTop > anchor.y + 1.0f) {  // child is below: draw the elbow
                 const float busY = anchor.y + (childTop - anchor.y) * 0.5f;
-                drawList->AddLine(anchor, ImVec2(anchor.x, busY), parentChildColor, 2.0f);
-                drawList->AddLine(ImVec2(anchor.x, busY), ImVec2(b.x, busY), parentChildColor, 2.0f);
-                drawList->AddLine(ImVec2(b.x, busY), ImVec2(b.x, childTop), parentChildColor, 2.0f);
+                drawPatternLine(drawList, anchor, ImVec2(anchor.x, busY), lineColor, 2.0f, style.pattern);
+                drawPatternLine(drawList, ImVec2(anchor.x, busY), ImVec2(b.x, busY), lineColor, 2.0f, style.pattern);
+                drawPatternLine(drawList, ImVec2(b.x, busY), ImVec2(b.x, childTop), lineColor, 2.0f, style.pattern);
                 continue;
             }
             // otherwise fall through to the straight arrow
         }
 
         if (rel.type != gedcomx::kParentChildType) {
-            drawList->AddLine(a, b, coupleColor, 2.0f);
+            drawPatternLine(drawList, a, b, lineColor, 2.0f, style.pattern);
             continue;
         }
 
@@ -409,7 +469,7 @@ void Window::renderCanvas(
         const float arrowLen = std::clamp(r * 0.6f, 6.0f, 14.0f);
 
         if (len <= r + arrowLen) {
-            drawList->AddLine(a, b, parentChildColor, 2.0f);
+            drawList->AddLine(a, b, lineColor, 2.0f);
             continue;
         }
 
@@ -419,11 +479,11 @@ void Window::renderCanvas(
         const ImVec2 base(tip.x - dir.x * arrowLen, tip.y - dir.y * arrowLen);
         const float half = arrowLen * 0.45f;
 
-        drawList->AddLine(a, base, parentChildColor, 2.0f);
+        drawPatternLine(drawList, a, base, lineColor, 2.0f, style.pattern);
         drawList->AddTriangleFilled(tip,
             ImVec2(base.x + perp.x * half, base.y + perp.y * half),
             ImVec2(base.x - perp.x * half, base.y - perp.y * half),
-            parentChildColor);
+            lineColor);
     }
 
     for (const auto& person : people) {
@@ -476,6 +536,22 @@ void Window::renderCanvas(
             drawList->AddText(ImVec2(canvasOrigin.x + canvasSize.x - size.x - pad, y),
                 IM_COL32(180, 180, 180, 255), line.c_str());
             y += size.y + 2.0f;
+        }
+
+        const auto legend = whp::legendFor(relationships);
+        if (!legend.empty()) {
+            y += 6.0f;
+            for (const auto& entry : legend) {
+                const ImVec2 size = ImGui::CalcTextSize(entry.label.c_str());
+                const float lineEnd = canvasOrigin.x + canvasSize.x - pad;
+                const float lineStart = lineEnd - 30.0f;
+                const float textX = lineStart - 8.0f - size.x;
+                const float midY = y + size.y * 0.5f;
+                drawList->AddText(ImVec2(textX, y), IM_COL32(180, 180, 180, 255), entry.label.c_str());
+                drawPatternLine(drawList, ImVec2(lineStart, midY), ImVec2(lineEnd, midY),
+                    lineColorFor(entry.style.color), 2.0f, entry.style.pattern);
+                y += size.y + 2.0f;
+            }
         }
     }
 

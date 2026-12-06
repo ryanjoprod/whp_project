@@ -497,6 +497,7 @@ void App::rebuildAggregateView() {
 		gedcomx::Relationship aggRel;
 		aggRel.id = rel.id;
 		aggRel.type = rel.type;
+		aggRel.facts = rel.facts;
 		aggRel.person1Id = rep1;
 		aggRel.person2Id = rep2;
 		aggRel.childOrder = rel.childOrder;

@@ -4,7 +4,9 @@ find_package(unofficial-sqlite3 CONFIG REQUIRED)
 add_executable(whp_tests
 	test_main.cpp
 	app/test_window_state.cpp
+	app/test_relationship_style.cpp
 	${CMAKE_SOURCE_DIR}/src/app/window_state.cpp
+	${CMAKE_SOURCE_DIR}/src/app/relationship_style.cpp
 	gedcomx/test_person_parser.cpp
 	gedcomx/test_fact_serializer.cpp
 	gedcomx/test_person_serializer.cpp
