@@ -157,6 +157,7 @@ void App::closeCurrentProject() {
 	currentProject_.reset();
 	visiblePeopleMap_.clear();
 	visibleRelationshipsMap_.clear();
+	evictedCount_ = 0;
 	visiblePeople_.clear();
 	visibleRelationships_.clear();
 	currentRootKey_.clear();
@@ -346,6 +347,7 @@ std::string App::loadSourceFile(const std::string& filePath) {
 }
 
 void App::evictFarthestUntilUnderCap() {
+	evictedCount_ = 0;
 	if (visiblePeopleMap_.size() <= maxVisibleNodes_) return;
 
 	// BFS distance from the *current* root, over the union graph's edges -
@@ -384,6 +386,7 @@ void App::evictFarthestUntilUnderCap() {
 		});
 
 	size_t toRemove = visiblePeopleMap_.size() - maxVisibleNodes_;
+	evictedCount_ = toRemove;
 	for (size_t i = 0; i < toRemove; ++i) {
 		visiblePeopleMap_.erase(ids[i]);
 	}
@@ -555,6 +558,7 @@ void App::renderFrame() {
 
 	window_.beginFrame();
 	window_.setRootPerson(currentRootKey_);
+	window_.setEvictedCount(evictedCount_);
 	window_.renderTitleBarAndMenu(knownSources_);
 	switch (window_.viewMode()) {
 	case Window::ViewMode::AllSources: {
@@ -657,8 +661,7 @@ void App::run() {
 
 		if (auto newMax = window_.consumeMaxVisibleNodesChange()) {
 			maxVisibleNodes_ = *newMax;
-			evictFarthestUntilUnderCap();  // apply the new cap immediately, in case it just got smaller
-			rebuildVisibleVectors();
+			reloadNeighborhoodFresh();  // reload, not just evict: a bigger cap has to bring people back
 		}
 
 		if (window_.consumeSaveProjectRequest()) {

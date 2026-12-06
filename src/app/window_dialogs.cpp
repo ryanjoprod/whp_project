@@ -228,13 +228,16 @@ void Window::renderSettingsPanel(int currentNeighborhoodDepth, size_t currentMax
         ImGui::Text("Project Settings");
 
         int depth = currentNeighborhoodDepth;
-        if (ImGui::SliderInt("Neighborhood Depth", &depth, 0, 10)) {
+        if (ImGui::SliderInt("Neighborhood Depth", &depth, 0, 20)) {
             neighborhoodDepthChange_ = depth;
         }
 
         int maxNodes = static_cast<int>(currentMaxVisibleNodes);
-        if (ImGui::SliderInt("Max Visible Nodes", &maxNodes, 10, 2000)) {
+        if (ImGui::SliderInt("Max Visible Nodes", &maxNodes, 10, 10000, "%d", ImGuiSliderFlags_Logarithmic)) {
             maxVisibleNodesChange_ = static_cast<size_t>(maxNodes);
+        }
+        if (layoutMode_ == LayoutMode::Graph && maxNodes > 1000) {
+            ImGui::TextDisabled("Graph physics cost grows with the square of the node count.");
         }
     }
 

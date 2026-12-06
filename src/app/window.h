@@ -108,6 +108,7 @@ public:
 	std::string consumeReRootRequest();
 	void requestRefit() { needsRefit_ = true; }
 	void setRootPerson(const std::string & id) { rootPersonId_ = id; }  // the person the view is centered on
+	void setEvictedCount(size_t n) { evictedCount_ = n; }
 	void requestCenterOnRoot() { centerOnRoot_ = true; }  // keeps zoom, recent on the root person
 	
 	// File menu requests
@@ -387,6 +388,7 @@ private:
 	Camera camera_;
 	bool needsRefit_ = true;  // set true whenever the visible node set changes
 	bool centerOnRoot_ = false;
+	size_t evictedCount_ = 0;  // people the node cap removed on the last load; shown in the stats overlay
 
 	// File menu requests
 	std::mutex openedFilesMutex_;

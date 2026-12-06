@@ -444,7 +444,7 @@ void Window::renderCanvas(
 
     // Stats overlay, upper right of the canvas
     {
-        std::string layerName = "All sources";
+        std::string layerName = "All Sources";
         if (viewMode_ == ViewMode::Aggregate) {
             layerName = "Aggregate";
         }
@@ -458,10 +458,13 @@ void Window::renderCanvas(
             }
         }
 
+        std::string peopleLine= "People: " + std::to_string(people.size());
+        if (evictedCount_ > 0)
+            peopleLine += " (cap reached, " + std::to_string(evictedCount_) + " cut)";
         const std::string lines[] = {
             std::string("View: ") + (layoutMode_ == LayoutMode::Tree ? "Tree" : "Graph"),
             std::string("Layer: ") + layerName,
-            "People: " + std::to_string(people.size()),
+            peopleLine,
             "Relationships: " + std::to_string(relationships.size()),
             "Sources: " + std::to_string(knownSources.size())
         };

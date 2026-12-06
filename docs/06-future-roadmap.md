@@ -17,6 +17,8 @@ order of work, not decisions. When an item is decided, move it into `02-design-d
 - Graph mode runs force-directed physics (O(n^2) repulsion); Tree mode locks positions.
 - Earlier data entry went past 2,500 nodes, so the cap is already a real limitation.
 - ImGui has no bidi or text shaping; its text input assumes left-to-right.
+- The app is single-threaded: database loads, tree layout, physics and drawing all run on the UI thread,
+  so a slow load freezes the window (added 2026-12-06).
 
 ## Findings so far
 
@@ -90,6 +92,28 @@ Immediate-mode toolkit on SDL3, migrated gradually while ImGui keeps running alo
 5. Migrate leaf windows first (Date editor, pickers) to prove the toolkit, then the larger editors.
    Move whole modals at a time; never half of one.
 
+### Phase F - Multi-threading (noted 2026-12-06, not started)
+Goal: keep the window responsive during heavy work, and use more than one core where the work allows it.
+Do the algorithmic fixes in Phase A first; threads multiply a good algorithm but do not rescue a bad one.
+
+Candidates, roughly by payoff:
+1. **Neighborhood loading** (`loadNeighborhood` plus the eviction pass): run as a background job, hand the
+   result to the UI thread as a finished snapshot that is swapped in at the start of a frame. Biggest win:
+   the window never freezes on a deep depth or a large project. Needs its own SQLite connection (one
+   connection per thread) and a way to cancel a job when the depth or root changes mid-load.
+2. **Tree layout** (`layoutTree` is pure): run on a worker, keep drawing the previous layout until the new
+   one is ready. No stall after an edit.
+3. **Graph physics**: the O(n^2) repulsion splits well across cores (read positions, write forces), but
+   replacing it with a grid or Barnes-Hut (Phase A) gains more than cores do. Thread it afterwards.
+4. **Drawing stays on the main thread**: `ImDrawList` and SDL are not thread-safe. Only the preparation
+   (culling, LOD, label decisions) can be threaded.
+5. **Eviction BFS** is O(nodes x relationships) because it rescans every relationship per person. Fix it with
+   an adjacency index (algorithmic), not threads.
+
+Rules to keep: only the main thread touches UI and `Window` state; workers produce immutable results that
+travel through a queue consumed in the main loop (the same pattern as the existing `consume...` requests);
+no shared mutable data without a lock; nothing on a worker may call ImGui or SDL drawing.
+
 ## Risks and costs
 
 - Text input widget is the hardest single piece (weeks); IME for non-Latin input is difficult.
@@ -97,6 +121,8 @@ Immediate-mode toolkit on SDL3, migrated gradually while ImGui keeps running alo
 - Two UI systems in one frame during migration make input routing awkward.
 - Losing ImGui means building accessibility and OS integration ourselves.
 - RTL custom scripts need bidi overrides and a font-creation workflow (FontForge or similar).
+- Threads add data races and cancellation bugs that tests find only sometimes; a background load must also release
+  its database handle before the project is closed or a file is replaced (Windows keeps open files locked).
 
 ## Open questions
 
@@ -105,3 +131,4 @@ Immediate-mode toolkit on SDL3, migrated gradually while ImGui keeps running alo
 - How large is the real dataset target (10k, 50k, more)?
 - Is RmlUi (HarfBuzz/FreeType based) worth evaluating before building a toolkit? Check its RTL support first.
 - What labels are shown at which zoom levels (LOD rules)?
+- Profile first: how much of a large load is database time, layout, eviction or drawing? That decides what is worth threading.

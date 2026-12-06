@@ -38,6 +38,7 @@ private:
 	void loadPhysicsSettings();
 
 	size_t maxVisibleNodes_ = 200;  // this is how many people are visible on the screen at once
+	size_t evictedCount_ = 0;  // people the node cap removed on the last load; shown in the stats overlay
 
 	std::unordered_map<std::string, gedcomx::Person> visiblePeopleMap_;
 	std::unordered_map<std::string, gedcomx::Relationship> visibleRelationshipsMap_;
