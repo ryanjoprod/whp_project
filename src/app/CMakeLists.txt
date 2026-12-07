@@ -23,6 +23,7 @@ add_executable(app WIN32
 	window_events.cpp
 	window_state.cpp
 	relationship_style.cpp
+	node_shape.cpp
 )
 
 target_link_libraries(app PRIVATE storage SDL3::SDL3-shared imgui::imgui)
