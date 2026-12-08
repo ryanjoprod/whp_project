@@ -10,6 +10,7 @@
 #include "id_generator.h"
 #include "storage/database.h"
 #include "relationship_style.h"
+#include "node_shape.h"
 
 namespace {
     // Squared disatnce from point p to segment ab (all in screen space)
@@ -100,6 +101,10 @@ namespace {
             pos += step;
         }
     }
+
+    constexpr float kLabelPadX = 8.0f;  // screen pixels, left and right of the text
+    constexpr float kLabelPadY = 4.0f;  // above and below
+    constexpr float kMaxLabelWidth = 110.0f;  // longer names are shortened with "..."
 }
 
 void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships) {
@@ -321,15 +326,43 @@ void Window::renderCanvas(
 
     const float nodeRadius = 20.0f;
 
+    struct NodeBox {
+        whp::NodeHalfSize half;
+        std::string label;  // already shortened; empty while labels are hidden
+        ImVec2 textSize{ 0.0f, 0.0f };
+    };
+    const bool showLabels = camera_.zoom() > settings_.lodZoomThreshold;
+    const float baseRadius = nodeRadius * camera_.zoom();
+    const float textHeight = ImGui::GetTextLineHeight();
+
+    std::unordered_map<std::string, NodeBox> nodeBoxes;
+    nodeBoxes.reserve(people.size());
+    for (const auto& person : people) {
+        NodeBox box;
+        if (showLabels) {
+            box.label = whp::ellipsize(person.primaryFullText(), kMaxLabelWidth,
+                [](const std::string& s) {
+                    return ImGui::CalcTextSize(s.c_str()).x;
+                });
+            box.textSize = ImGui::CalcTextSize(box.label.c_str());
+        }
+        box.half = whp::nodeHalfSize(baseRadius, showLabels, box.textSize.x, textHeight, kLabelPadX, kLabelPadY);
+        nodeBoxes.emplace(person.id, std::move(box));
+    }
+    auto halfOf = [&](const std::string& id) {
+        auto it = nodeBoxes.find(id);
+        return it != nodeBoxes.end() ? it->second.half : whp::NodeHalfSize{ baseRadius, baseRadius };
+    };
+
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && draggedNodeId_.empty() && ImGui::IsWindowHovered()) {
         for (auto it = people.rbegin(); it != people.rend(); ++it) {
             ImVec2 screenPos = camera_.worldToScreen(nodePositions_[it->id]);
-            float dx = mousePos.x - screenPos.x;
-            float dy = mousePos.y - screenPos.y;
-            float hitRadius = nodeRadius * camera_.zoom();
-            if (dx * dx + dy * dy <= hitRadius * hitRadius) {
+            if (whp::insideNode(halfOf(it->id), mousePos.x - screenPos.x, mousePos.y - screenPos.y)) {
                 draggedNodeId_ = it->id;
                 dragStartMousePos_ = mousePos;
+
+                const ImVec2 grabWorld = camera_.screenToWorld(mousePos);
+                dragGrabOffset_ = ImVec2(nodePositions_[it->id].x - grabWorld.x, nodePositions_[it->id].y - grabWorld.y);
                 break;
             }
         }
@@ -338,7 +371,8 @@ void Window::renderCanvas(
     if (!draggedNodeId_.empty()) {
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
             if (layoutMode_ == LayoutMode::Graph) {  // the tree layout owns the positions
-                nodePositions_[draggedNodeId_] = camera_.screenToWorld(mousePos);
+                const ImVec2 mouseWorld = camera_.screenToWorld(mousePos);
+                nodePositions_[draggedNodeId_] = ImVec2(mouseWorld.x + dragGrabOffset_.x, mouseWorld.y + dragGrabOffset_.y);
                 nodeVelocities_[draggedNodeId_] = ImVec2(0, 0);
             }
         }
@@ -368,9 +402,7 @@ void Window::renderCanvas(
             const gedcomx::Person* hitPerson = nullptr;
             for (auto pit = people.rbegin(); pit != people.rend(); ++pit) {
                 ImVec2 sp = camera_.worldToScreen(nodePositions_[pit->id]);
-                float dx = mousePos.x - sp.x, dy = mousePos.y - sp.y;
-                float r = nodeRadius * camera_.zoom();
-                if (dx * dx + dy * dy <= r * r) {
+                if (whp::insideNode(halfOf(pit->id), mousePos.x - sp.x, mousePos.y - sp.y)) {
                     hitPerson = &*pit;
                     break;
                 }
@@ -434,8 +466,6 @@ void Window::renderCanvas(
         const ImU32 lineColor = lineColorFor(style.color);
 
         if (layoutMode_ == LayoutMode::Tree) {
-            const float nodeR = nodeRadius * camera_.zoom();
-
             // Start at the midpoint of the couple if this parent has a partner who is also this child's parent
             ImVec2 anchor = a;
             for (const auto& other : parentsOf[rel.person2Id]) {
@@ -447,7 +477,7 @@ void Window::renderCanvas(
                 break;
             }
 
-            const float childTop = b.y - nodeR;
+            const float childTop = b.y - halfOf(rel.person2Id).h;
             if (childTop > anchor.y + 1.0f) {  // child is below: draw the elbow
                 const float busY = anchor.y + (childTop - anchor.y) * 0.5f;
                 drawPatternLine(drawList, anchor, ImVec2(anchor.x, busY), lineColor, 2.0f, style.pattern);
@@ -465,17 +495,18 @@ void Window::renderCanvas(
 
         const float dx = b.x - a.x, dy = b.y - a.y;
         const float len = std::sqrt(dx * dx + dy * dy);
-        const float r = nodeRadius * camera_.zoom();  // child's on-screen radius
-        const float arrowLen = std::clamp(r * 0.6f, 6.0f, 14.0f);
+        if (len < 1.0f) continue;  // same spot: nothing to draw
+        const ImVec2 dir(dx / len, dy / len);
+        const float r = whp::nodeEdgeDistance(halfOf(rel.person2Id), dir.x, dir.y);  // where the line meets the child's outline
+        const float arrowLen = std::clamp(baseRadius * 0.6f, 6.0f, 14.0f);
 
         if (len <= r + arrowLen) {
             drawList->AddLine(a, b, lineColor, 2.0f);
             continue;
         }
 
-        const ImVec2 dir(dx / len, dy / len);
         const ImVec2 perp(-dir.y, dir.x);
-        const ImVec2 tip(b.x - dir.x * r, b.y - dir.y * r);  // touches the child's edge
+        const ImVec2 tip(b.x - dir.x * r, b.y - dir.y * r);  // touches the child's outline
         const ImVec2 base(tip.x - dir.x * arrowLen, tip.y - dir.y * arrowLen);
         const float half = arrowLen * 0.45f;
 
@@ -487,18 +518,16 @@ void Window::renderCanvas(
     }
 
     for (const auto& person : people) {
-        ImVec2 worldPos = nodePositions_[person.id];
-        ImVec2 screenPos = camera_.worldToScreen(worldPos);
-        float screenRadius = nodeRadius * camera_.zoom();
+        const ImVec2 center = camera_.worldToScreen(nodePositions_[person.id]);
+        const NodeBox& box = nodeBoxes[person.id];
+        const ImVec2 lo(center.x - box.half.w, center.y - box.half.h);
+        const ImVec2 hi(center.x + box.half.w, center.y + box.half.h);
 
-        drawList->AddCircleFilled(screenPos, screenRadius, IM_COL32(70, 130, 200, 255));
-        drawList->AddCircle(screenPos, screenRadius, IM_COL32(255, 255, 255, 255), 0, 2.0f);
+        drawList->AddRectFilled(lo, hi, IM_COL32(70, 130, 200, 255), box.half.h);  // rounding = half the height: round ends
+        drawList->AddRect(lo, hi, IM_COL32(255, 255, 255, 255), box.half.h, 0, 2.0f);
 
-        if (camera_.zoom() > settings_.lodZoomThreshold) {
-            std::string label = person.primaryFullText();
-            ImVec2 textSize = ImGui::CalcTextSize(label.c_str());
-            ImVec2 textPos(screenPos.x - textSize.x * 0.5f, screenPos.y - textSize.y * 0.5);
-            drawList->AddText(textPos, IM_COL32(255, 255, 255, 255), label.c_str());
+        if (!box.label.empty()) {
+            drawList->AddText(ImVec2(center.x - box.textSize.x * 0.5f, center.y - box.textSize.y * 0.5f), IM_COL32(255, 255, 255, 255), box.label.c_str());
         }
     }
 

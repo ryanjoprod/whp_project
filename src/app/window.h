@@ -377,6 +377,7 @@ private:
 	ImVec2 dragStartMousePos_;  // used to distinguish click from drag
 	ImVec2 rightClickStartPos_;
 	bool rightClickArmed_ = false;  // press started on the canvas3
+	ImVec2 dragGrabOffset_{ 0.0f, 0.0f };  // world-space gap from the mouse to the node's center when the drag began
 	std::optional<gedcomx::Relationship> contextRelationship_;  // copy, not a pointer
 	std::optional<gedcomx::Person> contextPerson_;  // the person the node menu was opened on
 
