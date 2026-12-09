@@ -6,9 +6,11 @@ add_executable(whp_tests
 	app/test_window_state.cpp
 	app/test_relationship_style.cpp
 	app/test_node_shape.cpp
+	app/test_bus_lanes.cpp
 	${CMAKE_SOURCE_DIR}/src/app/window_state.cpp
 	${CMAKE_SOURCE_DIR}/src/app/relationship_style.cpp
 	${CMAKE_SOURCE_DIR}/src/app/node_shape.cpp
+	${CMAKE_SOURCE_DIR}/src/app/bus_lanes.cpp
 	gedcomx/test_person_parser.cpp
 	gedcomx/test_fact_serializer.cpp
 	gedcomx/test_person_serializer.cpp
