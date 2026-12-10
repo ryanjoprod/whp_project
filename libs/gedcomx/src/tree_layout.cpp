@@ -264,6 +264,23 @@ namespace gedcomx {
 		for (size_t unit : discovered)
 			rows[static_cast<size_t>(personRow[unit] - topRow)].push_back(unit);
 
+		// The skeleton: every unit hangs under ONE parent unit, the one found first walking out from the root.
+		// Ordering and placement only follow these links, so a family stays together even when a child's partner
+		// comes from a different family. The other parent links are still drawn, they just don't pull the layout.
+		std::vector<size_t> discoveryIndex(count, 0);
+		for (size_t k = 0; k < discovered.size(); ++k)
+			discoveryIndex[discovered[k]] = k;
+		constexpr size_t kNone = std::numeric_limits<size_t>::max();
+		std::vector<size_t> primaryParent(count, kNone);
+		std::vector<std::vector<size_t>> primaryChildren(count);
+		for (size_t unit : unitIds) {
+			for (size_t parent : s.parentUnits[unit])
+				if (primaryParent[unit] == kNone || discoveryIndex[parent] < discoveryIndex[primaryParent[unit]])
+					primaryParent[unit] = parent;
+			if (primaryParent[unit] != kNone)
+				primaryChildren[primaryParent[unit]].push_back(unit);
+		}
+
 		// Birth-order keys per unit: the saved list order first, then birth date (unknown last), then id. A partner 
 		// who married in must not decide where the family's child stands, so use the members who are somebody's child count.
 		constexpr long long kUnknownBirth = std::numeric_limits<long long>::max();
@@ -292,6 +309,24 @@ namespace gedcomx {
 			}
 		}
 
+		// Which of the parent unit's members are this unit's parents (positions in the parent unit's member list).
+		// Half-siblings by different partners get different keys, so each partner's children stay together.
+		std::vector<std::vector<size_t>> familyKey(count);
+		for (const auto& edge : input.parentChild) {
+			auto parent = s.indexOf.find(edge.first);
+			auto child = s.indexOf.find(edge.second);
+			if (parent == s.indexOf.end() || child == s.indexOf.end()) continue;
+			const size_t childUnit = s.units.find(child->second);
+			if (primaryParent[childUnit] != s.units.find(parent->second)) continue;
+			const auto& list = members[primaryParent[childUnit]];
+			const size_t position = static_cast<size_t>(std::find(list.begin(), list.end(), parent->second) - list.begin());
+			familyKey[childUnit].push_back(position);
+		}
+		for (auto& key : familyKey) {
+			std::sort(key.begin(), key.end());
+			key.erase(std::unique(key.begin(), key.end()), key.end());
+		}
+
 		// Fewer crossings: sort each row by where the units it connects to sit in THEIR rows (as a fraction
 		// of the row, so rows of diferent lengths compare), downwards by parents, then upwards by children.
 		std::vector<double> fraction(count, 0.0);
@@ -304,19 +339,23 @@ namespace gedcomx {
 		auto sortRow = [&](std::vector<size_t>& row, bool byParents) {
 			std::vector<std::pair<long long, size_t>> keyed;
 			for (size_t unit : row) {
-				const auto& neighbors = byParents ? s.parentUnits[unit] : s.childUnits[unit];
 				double key = fraction[unit];
-				if (!neighbors.empty()) {
+				if (byParents) {
+					if (primaryParent[unit] != kNone)
+						key = fraction[primaryParent[unit]];
+				}
+				else if (!primaryChildren[unit].empty()) {
 					double sum = 0.0;
-					for (size_t n : neighbors)
+					for (size_t n : primaryChildren[unit])
 						sum += fraction[n];
-					key = sum / neighbors.size();
+					key = sum / primaryChildren[unit].size();
 				}
 				keyed.emplace_back(std::llround(key * 1e6), unit);	// quantized, so equal keys really are equal
 			}
 			std::stable_sort(keyed.begin(), keyed.end(),
 				[&](const std::pair<long long, size_t>& a, const std::pair<long long, size_t>& b) {
 					if (a.first != b.first) return a.first < b.first;
+					if (familyKey[a.second] != familyKey[b.second]) return familyKey[a.second] < familyKey[b.second];
 					if (unitOrder[a.second] != unitOrder[b.second]) return unitOrder[a.second] < unitOrder[b.second];
 					if (unitBirth[a.second] != unitBirth[b.second]) return unitBirth[a.second] < unitBirth[b.second];
 					return input.people[members[a.second][0]] < input.people[members[b.second][0]];
@@ -334,6 +373,13 @@ namespace gedcomx {
 				sortRow(rows[r], false);
 				refreshFractions();
 			}
+		}
+
+		// Finish downwards, so every family is one block under its parent
+		refreshFractions();
+		for (size_t r = 1; r < rows.size(); ++r) {
+			sortRow(rows[r], true);
+			refreshFractions();
 		}
 
 		// Horizontal positions, as the center of each unit.
@@ -358,13 +404,16 @@ namespace gedcomx {
 				if (k > 0)
 					offset[k] = offset[k - 1] + (width[row[k - 1]] + width[row[k]]) / 2.0 + kUnitGap;
 
-				const auto& neighbors = toParents ? s.parentUnits[row[k]] : s.childUnits[row[k]];
 				double desired = center[row[k]];
-				if (!neighbors.empty()) {
+				if (toParents) {
+					if (primaryParent[row[k]] != kNone)
+						desired = center[primaryParent[row[k]]];
+				}
+				else if (!primaryChildren[row[k]].empty()) {
 					double sum = 0.0;
-					for (size_t n : neighbors)
+					for (size_t n : primaryChildren[row[k]])
 						sum += center[n];
-					desired = sum / neighbors.size();
+					desired = sum / primaryChildren[row[k]].size();
 				}
 				shifted[k] = desired - offset[k];  // "no overlap" now just means: never decreasing
 			}

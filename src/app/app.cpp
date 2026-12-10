@@ -674,6 +674,18 @@ void App::run() {
 			}
 		}
 
+		if (window_.consumeFillChildOrderRequest()) {
+			try {
+				const int changed = db_->fillMissingChildOrder();
+				Logger::log(LogLevel::Info, "Sibling order filled in for " + std::to_string(changed) + " parent-child links");
+				aggregateViewDirty_ = true;  // the merged view copies child order
+				reloadNeighborhoodFresh();
+			}
+			catch (const std::exception& e) {
+				Logger::log(LogLevel::Error, std::string("Failed to fill sibling order: ") + e.what());
+			}
+		}
+
 		if (window_.consumeSaveSettingsRequest()) {
 			const std::string path = physicsSettingsPath();
 			if (path.empty()) {

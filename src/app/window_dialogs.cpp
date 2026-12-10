@@ -118,6 +118,13 @@ bool Window::consumeSaveProjectRequest() {
     return result;
 }
 
+// --- Update Child Order ---
+bool Window::consumeFillChildOrderRequest() {
+    bool result = fillChildOrderRequested_;
+    fillChildOrderRequested_ = false;
+    return result;
+}
+
 // --- Back Up Project ---
 
 void Window::requestBackupDialog() {

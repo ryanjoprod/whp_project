@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <algorithm>
 
 #include "gedcomx/tree_layout.h"
 
@@ -268,4 +269,34 @@ TEST_CASE("children with a saved order come first, the rest follow birth date") 
 	CHECK(pts["a"].x < pts["b"].x);
 	CHECK(pts["b"].x < pts["c"].x);
 	CHECK(pts["c"].x < pts["d"].x);
+}
+
+TEST_CASE("children of different partners of one person form separate blocks") {
+	TreeLayoutInput in;
+	in.people = { "F", "M1", "M2", "A1", "B1", "A2" };
+	in.couples = { { "F", "M1" },{ "F", "M2" } };
+	in.parentChild = { { "F", "A1" },{ "M1", "A1" },{ "F", "B1" },{ "M2", "B1" },{ "F", "A2" },{ "M1", "A2" } };
+	in.rootId = "F";
+	in.birthSort = { { "A1", 1 },{ "B1", 2 },{ "A2", 3 } };
+
+	auto points = layoutTree(in);
+	const double lo = std::min(points.at("A1").x, points.at("A2").x);
+	const double hi = std::max(points.at("A1").x, points.at("A2").x);
+	const bool between = points.at("B1").x > lo && points.at("B1").x < hi;
+	CHECK_FALSE(between);
+}
+
+TEST_CASE("siblings stay together when one child's partner comes from another family") {
+	TreeLayoutInput in;
+	in.people = { "P", "Q", "K1", "K2", "K3", "S", "SP1", "SP2", "T" };
+	in.couples = { { "P", "Q" },{ "K2", "S" },{ "SP1", "SP2" } };
+	in.parentChild = { { "P", "K1" },{ "Q", "K1" },{ "P", "K2" },{ "Q", "K2" },{ "P", "K3" },{ "Q", "K3" },{ "SP1", "S" },{ "SP2", "S" },{ "SP1", "T" },{ "SP2", "T" } };
+	in.rootId = "P";
+	in.birthSort = { { "K1", 1 },{ "K2", 2 },{ "K3", 3 },{ "T", 1 } };
+
+	auto points = layoutTree(in);
+	CHECK(points.at("K1").x < points.at("K2").x);  // birth order within the family
+	CHECK(points.at("K2").x < points.at("K3").x);
+	const bool strangerBetween = points.at("T").x > points.at("K1").x && points.at("T").x < points.at("K3").x;
+	CHECK_FALSE(strangerBetween);
 }

@@ -308,6 +308,10 @@ public:
 	void setDetailsEvents(const std::string& personRowKey, std::vector<gedcomx::Event> events, const std::unordered_map<std::string, std::string>& personNames);
 	void invalidateDetailsEvents() { detailsEventsRequestedFor_.clear(); }  // the panel asks again next frame
 
+	// Update child order (Issue #7)
+	void requestFillChildOrder() { fillChildOrderRequested_ = true; }
+	bool consumeFillChildOrderRequest();
+
 private:
 	std::string imguiIniPath_;  // ImGui keeps a pointer to this, so it must outlive the context
 	SDL_Window* window_ = nullptr;
@@ -588,6 +592,7 @@ private:
 	void renderChildrenEditor(const std::vector<gedcomx::SourceDescription>& knownSources);
 	void renderChildrenEditorBody(const gedcomx::Person* parent1, const gedcomx::Person* person2);  // parent2 may be null
 	std::vector<gedcomx::ChildLinkInput> collectChildInputs(int slotCount, std::vector<gedcomx::Person>& newPersons) const;
+	bool fillChildOrderRequested_ = false;
 
 	// Delete
 	bool showDeleteConfirmModal_ = false;

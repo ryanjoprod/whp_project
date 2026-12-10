@@ -602,3 +602,71 @@ TEST_CASE("Saving a link without an order keeps the stored one; a new number rep
 	REQUIRE(replaced[0].childOrder.has_value());
 	CHECK(*replaced[0].childOrder == 7);
 }
+
+TEST_CASE("fillMissingChildOrder numbers children in the order they were stored") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "K1", "K2", "K3" });
+	db.save(parentChild("r3", "P1", "K3", std::nullopt), "S1");
+	db.save(parentChild("r2", "P1", "K1", std::nullopt), "S1");
+	db.save(parentChild("r1", "P1", "K2", std::nullopt), "S1");
+
+	CHECK(db.fillMissingChildOrder() == 3);
+
+	const std::vector<std::string> expected = { "S1:K3", "S1:K1", "S1:K2" };
+	CHECK(childIds(db, "S1:P1") == expected);
+	const auto links = db.loadChildLinks("S1:P1");
+	CHECK(*links[0].childOrder == 1);
+	CHECK(*links[1].childOrder == 2);
+	CHECK(*links[2].childOrder == 3);
+}
+
+TEST_CASE("fillMissingChildOrder leaves a parent who already has an order alone") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "K1", "K2" });
+	db.save(parentChild("r1", "P1", "K1", 2), "S1");
+	db.save(parentChild("r2", "P1", "K2", std::nullopt), "S1");
+
+	CHECK(db.fillMissingChildOrder() == 0);
+
+	const auto links = db.loadChildLinks("S1:P1");
+	CHECK(*links[0].childOrder == 2);
+	CHECK_FALSE(links[1].childOrder.has_value());
+}
+
+TEST_CASE("fillMissingChildOrder numbers each parent's children separately") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "P2", "K1", "K2", "K3" });
+	db.save(parentChild("r1", "P1", "K1", std::nullopt), "S1");
+	db.save(parentChild("r2", "P1", "K2", std::nullopt), "S1");
+	db.save(parentChild("r3", "P2", "K2", std::nullopt), "S1");
+	db.save(parentChild("r4", "P2", "K3", std::nullopt), "S1");
+
+	CHECK(db.fillMissingChildOrder() == 4);
+
+	const auto fromP1 = db.loadChildLinks("S1:P1");
+	const auto fromP2 = db.loadChildLinks("S1:P2");
+	CHECK(*fromP1[1].childOrder == 2);  // K2 is P1's second child...
+	CHECK(*fromP2[0].childOrder == 1);  // ...and P2's first
+}
+
+TEST_CASE("fillMissingChildOrder is safe to run twice and ignores couples") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "P2", "K1" });
+	gedcomx::Relationship couple;
+	couple.id = "c1";
+	couple.type = "http://gedcomx.org/Couple";
+	couple.person1Id = "P1";
+	couple.person2Id = "P2";
+	db.save(couple, "S1");
+	db.save(parentChild("r1", "P1", "K1", std::nullopt), "S1");
+
+	CHECK(db.fillMissingChildOrder() == 1);
+	CHECK(db.fillMissingChildOrder() == 0);
+
+	for (const auto& rel : db.loadRelationshipsForPerson("S1:P2"))
+		CHECK_FALSE(rel.childOrder.has_value());
+}

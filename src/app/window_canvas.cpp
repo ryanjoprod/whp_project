@@ -5,12 +5,14 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include <tuple>
 
 #include "window.h"
 #include "id_generator.h"
 #include "storage/database.h"
 #include "relationship_style.h"
 #include "node_shape.h"
+#include "bus_lanes.h"
 
 namespace {
     // Squared disatnce from point p to segment ab (all in screen space)
@@ -42,6 +44,7 @@ namespace {
 
     constexpr float kTreeSpacingX = 140.0f;  // world units per person-width of the tree layout
     constexpr float kTreeSpacingY = 120.0f;  // world units per row
+    constexpr float kBusLaneGap = 5.0f;  // world units: bars closer than this horizontally get different lanes
 
     ImU32 lineColorFor(whp::LineColor color) {
         switch (color) {
@@ -454,6 +457,70 @@ void Window::renderCanvas(
         }
     }
 
+    // Tree mode: every family's elbow bar gets its own lane (height) in the gap between two rows, so bars
+    // of different families that cross horizontally don't draw on top of each other.
+    // Done in world units, so lanes don't change while you zoom or pan
+    std::map<std::pair<std::string, std::string>, float> busFraction;  // (parent, child) -> how far down the gap, 0..1
+    if (layoutMode_ == LayoutMode::Tree) {
+        struct Family {
+            float left = 0.0f;
+            float right = 0.0f;
+            std::vector<std::pair<std::string, std::string>> edges;
+        };
+        // key: parent row y, child row y, anchor x (all world units)
+        std::map<std::tuple<float, float, float>, Family> families;
+
+        for (const auto& rel : relationships) {
+            if (rel.type != gedcomx::kParentChildType) continue;
+            auto it1 = nodePositions_.find(rel.person1Id);
+            auto it2 = nodePositions_.find(rel.person2Id);
+            if (it1 == nodePositions_.end() || it2 == nodePositions_.end()) continue;
+            const ImVec2 parent = it1->second;
+            const ImVec2 child = it2->second;
+            if (child.y <= parent.y) continue;  // not an elbow
+
+            // Same anchor rule as the drawing loop below: the couple's midpoint if the other parent is a partner
+            float anchorX = parent.x;
+            for (const auto& other : parentsOf[rel.person2Id]) {
+                if (other == rel.person1Id || !couplePairs.count({ rel.person1Id, other })) continue;
+                auto ot = nodePositions_.find(other);
+                if (ot == nodePositions_.end()) continue;
+                anchorX = (parent.x + ot->second.x) * 0.5f;
+                break;
+            }
+
+            const auto key = std::make_tuple(parent.y, child.y, anchorX);
+            const bool isNew = families.find(key) == families.end();
+            Family& family = families[key];
+            if (isNew) {
+                family.left = family.right = anchorX;
+            }
+            family.left = std::min(family.left, child.x);
+            family.right = std::max(family.right, child.x);
+            family.edges.emplace_back(rel.person1Id, rel.person2Id);
+        }
+
+        // Lanes are per row gap: only families between the same two rows can overlap
+        std::map<std::pair<float, float>, std::vector<const Family*>> gaps;
+        for (const auto& [key, family] : families) {
+            gaps[{ std::get<0>(key), std::get<1>(key) }].push_back(&family);
+        }
+        for (const auto& [gapKey, members] : gaps) {
+            std::vector<whp::BarSpan> spans;
+            spans.reserve(members.size());
+            for (const Family* family : members) {
+                spans.push_back({ family->left, family->right });
+            }
+            const whp::BusLanes lanes = whp::assignBusLanes(spans, kBusLaneGap);
+            for (size_t i = 0; i < members.size(); ++i) {
+                const float fraction = static_cast<float>(lanes.laneOf[i] + 1) / static_cast<float>(lanes.laneCount + 1);
+                for (const auto& edge : members[i]->edges) {
+                    busFraction[edge] = fraction;
+                }
+            }
+        }
+    }
+
     for (const auto& rel : relationships) {
         auto it1 = nodePositions_.find(rel.person1Id);
         auto it2 = nodePositions_.find(rel.person2Id);
@@ -479,7 +546,9 @@ void Window::renderCanvas(
 
             const float childTop = b.y - halfOf(rel.person2Id).h;
             if (childTop > anchor.y + 1.0f) {  // child is below: draw the elbow
-                const float busY = anchor.y + (childTop - anchor.y) * 0.5f;
+                const auto laneIt = busFraction.find({ rel.person1Id, rel.person2Id });
+                const float fraction = laneIt != busFraction.end() ? laneIt->second : 0.5f;
+                const float busY = anchor.y + (childTop - anchor.y) * fraction;
                 drawPatternLine(drawList, anchor, ImVec2(anchor.x, busY), lineColor, 2.0f, style.pattern);
                 drawPatternLine(drawList, ImVec2(anchor.x, busY), ImVec2(b.x, busY), lineColor, 2.0f, style.pattern);
                 drawPatternLine(drawList, ImVec2(b.x, busY), ImVec2(b.x, childTop), lineColor, 2.0f, style.pattern);

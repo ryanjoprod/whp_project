@@ -97,6 +97,10 @@ namespace storage {
 		void save(const gedcomx::Relationship& relationship, const std::string& sourceId);
 		void saveAll(const std::vector<gedcomx::Relationship>& relationships, const std::string& sourceId);
 		bool deleteRelationship(const std::string& relationshipKey);
+		// Gives every ParentChild link with no child_order its position among that parent's children, in the order
+		// the links were stored (for an imported file, the file's order). A parent who already has any order set is
+		// left alone. Returns how many links were changed.
+		int fillMissingChildOrder();
 
 		void save(const gedcomx::SourceDescription& source);
 		std::vector<gedcomx::SourceDescription> loadAllSourceDescriptions();

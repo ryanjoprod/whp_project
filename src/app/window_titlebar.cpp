@@ -120,6 +120,9 @@ void Window::renderTitleBarAndMenu(const std::vector<gedcomx::SourceDescription>
             if (ImGui::MenuItem("Custom Types...")) {
                 requestCustomTypeList();
             }
+            if (ImGui::MenuItem("Fill Missing Sibling Order")) {
+                requestFillChildOrder();
+            }
             ImGui::EndDisabled();
             ImGui::EndMenu();
         }

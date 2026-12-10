@@ -353,6 +353,23 @@ namespace storage {
 			return deleteByKey("DELETE FROM relationships WHERE row_key = ?;", relationshipKey);
 		}
 
+		int fillMissingChildOrder() {
+			Transaction tx(*this);
+			// Pick the parents FIRST, in their own statement. One UPDATE that also checks "has any order yet?" would
+			// re-read the column it is writing, and stop numbering after each parent's first child.
+			exec("DROP TABLE IF EXISTS temp.fill_parents;");
+			exec("CREATE TEMP TABLE fill_parents AS SELECT person1_id AS parent FROM relationships "
+				"WHERE type = 'http://gedcomx.org/ParentChild' GROUP BY person1_id HAVING COUNT(child_order) = 0;");
+			exec("UPDATE relationships SET child_order = (SELECT COUNT(*) FROM relationships r2 "
+				"WHERE r2.person1_id = relationships.person1_id AND r2.type = relationships.type AND r2.rowid <= relationships.rowid) "
+				"WHERE type = ? AND person1_id IN (SELECT parent FROM fill_parents);",
+				{ "http://gedcomx.org/ParentChild" });
+			const int changed = sqlite3_changes(db_);  // read it before the DROP below
+			exec("DROP TABLE fill_parents;");
+			tx.commit();
+			return changed;
+		}
+
 		void save(const gedcomx::SourceDescription& source) {
 			Transaction tx(*this);
 			upsert("INSERT INTO sources (id, title, citation, author, publication, abbreviation) "
@@ -1649,6 +1666,10 @@ namespace storage {
 
 	bool Database::deleteRelationship(const std::string& key) {
 		return impl_->deleteRelationship(key);
+	}
+
+	int Database::fillMissingChildOrder() {
+		return impl_->fillMissingChildOrder();
 	}
 	
 	void Database::save(const gedcomx::SourceDescription& source) {
