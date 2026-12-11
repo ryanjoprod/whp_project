@@ -15,6 +15,7 @@ add_subdirectory(tests)
 
 add_subdirectory(libs/gedcomx)
 add_subdirectory(libs/storage)
+add_subdirectory(libs/animation)
 add_subdirectory(src/app)
 
 set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)

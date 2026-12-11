@@ -13,6 +13,8 @@ add_executable(whp_tests
 	${CMAKE_SOURCE_DIR}/src/app/node_shape.cpp
 	${CMAKE_SOURCE_DIR}/src/app/bus_lanes.cpp
 	${CMAKE_SOURCE_DIR}/src/app/spring_style.cpp
+	animation/test_easing.cpp
+	animation/test_tween.cpp
 	gedcomx/test_person_parser.cpp
 	gedcomx/test_fact_serializer.cpp
 	gedcomx/test_person_serializer.cpp
@@ -44,6 +46,6 @@ add_executable(whp_tests
 
 target_compile_definitions(whp_tests PRIVATE WHP_TEST_FIXTURES="${CMAKE_SOURCE_DIR}/tests/fixtures")
 target_include_directories(whp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/app)
-target_link_libraries(whp_tests PRIVATE gedcomx storage doctest::doctest unofficial::sqlite3::sqlite3)
+target_link_libraries(whp_tests PRIVATE gedcomx storage animation doctest::doctest unofficial::sqlite3::sqlite3)
 
 add_test(NAME whp_tests COMMAND whp_tests)
