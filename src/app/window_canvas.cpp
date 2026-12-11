@@ -13,6 +13,7 @@
 #include "relationship_style.h"
 #include "node_shape.h"
 #include "bus_lanes.h"
+#include "spring_style.h"
 
 namespace {
     // Squared disatnce from point p to segment ab (all in screen space)
@@ -162,7 +163,8 @@ void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std:
         float dy = posB.y - posA.y;
         float dist = std::max(std::sqrt(dx * dx + dy * dy), 1.0f);
 
-        float force = springStrength * (dist - restLength);
+        const whp::SpringScale scale = whp::springScaleFor(rel);
+        float force = springStrength * scale.strength *  (dist - restLength * scale.rest);
         float fx = (dx / dist) * force;
         float fy = (dy / dist) * force;
 

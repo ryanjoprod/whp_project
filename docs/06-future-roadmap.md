@@ -114,6 +114,12 @@ Rules to keep: only the main thread touches UI and `Window` state; workers produ
 travel through a queue consumed in the main loop (the same pattern as the existing `consume...` requests);
 no shared mutable data without a lock; nothing on a worker may call ImGui or SDL drawing.
 
+### Phase G - In-house animation library (noted 2026-12-10, not started)
+First needed for issue #20 (animate switching between Graph and Tree), and meant to be reusable later (camera moves, panel transitions, effects on the GPU canvas):
+1. A pure, unit-tested core with no ImGui or SDL: time is passed in, easing functions, `Tween` for floats and 2D vectors, a sequence/timeline, and cancel or retarget in the middle of an animation (switching layout twice quickly must not jump).
+2. Driven once per frame from the main loop with the frame delta; no threads.
+3. First use: node positions from the graph layout to the tree layout and back (#20); then the camera.
+
 ## Risks and costs
 
 - Text input widget is the hardest single piece (weeks); IME for non-Latin input is difficult.
@@ -126,6 +132,7 @@ no shared mutable data without a lock; nothing on a worker may call ImGui or SDL
 
 ## Open questions
 
+- What besides layout changes should animate? That decides whether the animation code stays in `src/app` or becomes a library of its own (Phase G).
 - Which RTL scripts first (Hebrew, Arabic, other)? Arabic-style joining needs full HarfBuzz shaping.
 - Which historical scripts are unencoded and need custom fonts?
 - How large is the real dataset target (10k, 50k, more)?

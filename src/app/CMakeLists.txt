@@ -25,6 +25,7 @@ add_executable(app WIN32
 	relationship_style.cpp
 	node_shape.cpp
 	bus_lanes.cpp
+	spring_style.cpp
 )
 
 target_link_libraries(app PRIVATE storage SDL3::SDL3-shared imgui::imgui)

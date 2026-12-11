@@ -16,6 +16,8 @@ Everything inside a SQL string compiles. Real bugs found so far, so check these 
 - Forwarders on `Database::` need the `Database::` prefix or `impl_` is undefined; header and `.cpp` signatures must match.
 - The SQL error message prints the statement: read it for the typo before anything else.
 - A mistyped column TYPE (`INTEGT` for `INTEGER`) is accepted by SQLite: type names are free text and a name containing INT even gets integer behaviour, so nothing fails. The v10 equivalence test compares declared types between a fresh and an upgraded database and caught one. Migration SQL and `kSchemaSql` are written twice: keep them identical, and add every future step to the equivalence test's fixtures.
+- An `UPDATE` whose `WHERE` reads the column it is writing sees its own earlier changes: the first version of `fillMissingChildOrder` (`... AND NOT EXISTS (SELECT 1 ... child_order IS NOT NULL)`) changed only 125 of 381 links, because once a parent's first child had a number the rest looked "already ordered". Choose the rows in a separate statement first (a temp table), then update. Try statements like this on a copy of real data and count the changed rows; `sqlite3_changes` must be read before the next statement.
+- The order rows come back in is not the order they were stored: `ORDER BY row_key` is a hash order, and the app keeps the visible set in maps. If order matters, store it (`child_order`) instead of relying on load order.
 
 ## C++ pitfalls seen in this project
 
@@ -79,6 +81,9 @@ Extract the raw string from `schema.h`, feed it to `sqlite3` line by line with `
 - Dragging a node must remember where inside it was grabbed (`dragGrabOffset_`, world units) and add it back every frame. Setting the position straight to the mouse position centers the node on the pointer; with a 20 px circle nobody noticed, with a wide pill it jumps visibly.
 - Relationship lines (issue #3): the Aggregate view builds new `Relationship` objects, so any field the canvas reads (`facts` for the line style) must be copied there too, or merged lines silently lose it.
 - `drawPatternLine` draws every dash as its own `AddLine`, so very large graphs cost more; part of the Release-build lag check.
+- Tree layout order (issues #6, #7): ordering and placement follow only each unit's primary parent (`primaryParent`, `primaryChildren` in `tree_layout.cpp`), a `familyKey` keeps each partner's children together, and the sweeps end downwards. If siblings scatter again, check those three first. A useful measure on a fake project: people standing inside another family's sibling span, and total elbow length. Keep a test for each rule (`test_tree_layout.cpp`).
+- Bus lanes: the anchor rule is written twice in `renderCanvas` (the lane pre-pass and the drawing loop). Change both or the bars get a lane of another family. Lanes are computed in world units so they do not change while zooming. Keep `restLength * scale.rest` in brackets in the spring force, or the shorter rest length has no effect.
+- Graph springs (issue #19): constants in `spring_style.cpp`. Jitter that never settles means the couple spring is too stiff for the damping; a tight ball means the rest scale is too small.
 
 ## Building a release
 
