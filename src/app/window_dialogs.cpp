@@ -226,6 +226,10 @@ void Window::renderSettingsPanel(int currentNeighborhoodDepth, size_t currentMax
         ImGui::SliderFloat("LOD Zoom Threshold", &settings_.lodZoomThreshold, 0.1f, 1.0f);
 
         ImGui::Spacing();
+        ImGui::Text("Animation");
+        ImGui::SliderFloat("Layout Switch (s)", &settings_.layoutAnimationSeconds, 0.0f, 1.0f, "%.2f");
+
+        ImGui::Spacing();
         if (ImGui::Button("Save Settings")) {
             saveSettingsRequested_ = true;
         }

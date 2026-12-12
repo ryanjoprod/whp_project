@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "app_settings.h"
 #include "logger.h"
 
@@ -10,6 +12,7 @@ std::string serializeAppSettings(const AppSettings& settings) {
 	j["damping"] = settings.damping;
 	j["centeringStrength"] = settings.centeringStrength;
 	j["lodZoomThreshold"] = settings.lodZoomThreshold;
+	j["layoutAnimationSeconds"] = settings.layoutAnimationSeconds;
 
 	return j.dump(2);
 }
@@ -26,6 +29,7 @@ AppSettings deserializeAppSettings(const std::string& jsonText) {
 		settings.damping = j.value("damping", settings.damping);
 		settings.centeringStrength = j.value("centeringStrength", settings.centeringStrength);
 		settings.lodZoomThreshold = j.value("lodZoomThreshold", settings.lodZoomThreshold);
+		settings.layoutAnimationSeconds = std::clamp(j.value("layoutAnimationSeconds", settings.layoutAnimationSeconds), 0.0f, 1.0f);
 	}
 	catch (const std::exception& e) {
 		Logger::log(LogLevel::Warning, std::string("Failed to parse app settings, using defaults: ") + e.what());

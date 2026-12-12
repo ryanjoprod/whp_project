@@ -109,16 +109,21 @@ Candidates, roughly by payoff:
    (culling, LOD, label decisions) can be threaded.
 5. **Eviction BFS** is O(nodes x relationships) because it rescans every relationship per person. Fix it with
    an adjacency index (algorithmic), not threads.
+6. **Animation** (Phase G, issue #20) stays on the main thread. When the tree layout runs on a worker (item 2),
+   start the slide when the finished layout arrives, from the positions on screen; `TweenGroup` retargets a
+   slide that is already running, so a result that arrives mid-animation does not jump. Drop a stale result
+   (the input changed again before it finished).
 
 Rules to keep: only the main thread touches UI and `Window` state; workers produce immutable results that
 travel through a queue consumed in the main loop (the same pattern as the existing `consume...` requests);
 no shared mutable data without a lock; nothing on a worker may call ImGui or SDL drawing.
 
-### Phase G - In-house animation library (noted 2026-12-10, not started)
-First needed for issue #20 (animate switching between Graph and Tree), and meant to be reusable later (camera moves, panel transitions, effects on the GPU canvas):
-1. A pure, unit-tested core with no ImGui or SDL: time is passed in, easing functions, `Tween` for floats and 2D vectors, a sequence/timeline, and cancel or retarget in the middle of an animation (switching layout twice quickly must not jump).
-2. Driven once per frame from the main loop with the frame delta; no threads.
-3. First use: node positions from the graph layout to the tree layout and back (#20); then the camera.
+### Phase G - In-house animation library (noted 2026-12-10, first step done 2026-12-12)
+Built for issue #20 (animate switching between Graph and Tree, closed), and meant to be reusable later (camera moves, panel transitions, effects on the GPU canvas):
+1. Done: `libs/animation`, a pure, unit-tested core with no ImGui or SDL (decision 37): time is passed in, easing functions, `Tween` and `TweenGroup` for floats and 2D vectors, cancel, and retarget in the middle of an animation (switching layout twice quickly does not jump). Not done: a sequence/timeline.
+2. Done: driven once per frame from `renderCanvas` with the frame delta; no threads. The duration is a Settings slider (Layout Switch, default 0.4 s, 0-1 s, 0 = instant).
+3. Done: node positions Graph -> Tree (slide) and Tree -> Graph (blend into the physics), and the parent-child lines morph between elbows and straight lines. Next: the camera, then panel transitions.
+4. Ideas: fade the arrowhead during the elbow morph; compute the bus lanes from the tree's target positions so the first Graph -> Tree has no height snap; move the library into the UI toolkit (Phase E).
 
 ## Risks and costs
 
@@ -132,7 +137,7 @@ First needed for issue #20 (animate switching between Graph and Tree), and meant
 
 ## Open questions
 
-- What besides layout changes should animate? That decides whether the animation code stays in `src/app` or becomes a library of its own (Phase G).
+- What besides layout changes should animate (camera, panels, selection highlights)? The code is already its own library (`libs/animation`); the open part is which of these are worth the work first.
 - Which RTL scripts first (Hebrew, Arabic, other)? Arabic-style joining needs full HarfBuzz shaping.
 - Which historical scripts are unencoded and need custom fonts?
 - How large is the real dataset target (10k, 50k, more)?

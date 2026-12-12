@@ -16,6 +16,8 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
 
+#include "animation/tween.h"
+
 #include "gedcomx/person.h"
 #include "gedcomx/relationship.h"
 #include "gedcomx/fact.h"
@@ -233,7 +235,17 @@ public:
 	std::string rootPersonId_;
 	gedcomx::TreeLayoutInput lastTreeInput_;  // what the tree positions below were computed from
 	std::map<std::string, gedcomx::TreePoint> treePoints_;
-	void applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships);
+	anim::TweenGroup<std::string, anim::Vec2> layoutTween_;  // the Graph -> Tree slide (issue #20)
+	bool layoutAnimating_ = false;  // true while nodes are sliding: Tree lines are drawn straight until the ends
+	bool treeWasShown_ = false;  // lets renderCanvas see the frame the layout switched to Tree
+	void applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, bool animateFromCurrent);
+	anim::Tween<float> graphBlend_;  // Tree -> Graph: 0 = the tree positions, 1 = the physics own
+	std::unordered_map<std::string, ImVec2> graphBlendFrom_;  // where each node stood when the blend began
+	std::unordered_map<std::string, ImVec2> graphPhysics_;  // the physics' real positions while shown ones are blended
+	void stepGraphLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships);
+	anim::Tween<float> elbowBlend_;  // 0 = straight lines (Graph), 1 = elbows (Tree)
+	std::map<std::pair<std::string, std::string>, float> busFraction_;  // lanes from the last settled Tree frame
+
 
 	// Go to person
 	void requestGoToPersonModal() {

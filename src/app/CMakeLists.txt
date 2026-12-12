@@ -28,7 +28,7 @@ add_executable(app WIN32
 	spring_style.cpp
 )
 
-target_link_libraries(app PRIVATE storage SDL3::SDL3-shared imgui::imgui)
+target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared imgui::imgui)
 target_compile_definitions(app PRIVATE WHP_VERSION="${PROJECT_VERSION}")
 
 if (MSVC)

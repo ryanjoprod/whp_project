@@ -204,7 +204,7 @@ void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std:
 
 // Tree layout: the positions come from gedcomx::layoutTree. They are recomputed only when what they depend
 // on changed (the people shown, their couple and parent links, or the root), and set on every node each frame.
-void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships) {
+void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, bool animateFromCurrent) {
     gedcomx::TreeLayoutInput input;
     input.rootId = rootPersonId_;
     for (const auto& person : people) {
@@ -235,12 +235,47 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
         lastTreeInput_ = std::move(input);
     }
 
+    auto targetOf = [&](const std::string& id) -> std::optional<ImVec2> {
+        auto it = treePoints_.find(id);
+        if (it == treePoints_.end()) return std::nullopt;
+        return ImVec2(static_cast<float>(it->second.x) * kTreeSpacingX, static_cast<float>(it->second.y) * kTreeSpacingY);
+    };
+
+    // Switching from Graph: every node slides from where it is to where the tree puts it. If the layout
+    // changes in the middle of a slide, the slide retargets from where each node is NOW (no jump).
+    layoutTween_.setDuration(settings_.layoutAnimationSeconds);
+    const bool startSlide = animateFromCurrent && settings_.layoutAnimationSeconds > 0.0f;
+    const bool retargetSlide = !unchanged && layoutTween_.active();
+    if (startSlide || retargetSlide) {
+        for (const auto& person : people) {
+            const auto target = targetOf(person.id);
+            if (!target) continue;
+            if (startSlide) {
+                auto current = nodePositions_.find(person.id);
+                if (current != nodePositions_.end())  // a new person has nowhere to slide from
+                    layoutTween_.moveTo(person.id, { current->second.x, current->second.y }, { target->x, target->y });
+            }
+            else if (auto now = layoutTween_.value(person.id)) {
+                layoutTween_.moveTo(person.id, *now, { target->x, target->y });
+            }
+        }
+    }
+
+    layoutTween_.update(std::min(ImGui::GetIO().DeltaTime, 0.1f));  // capped, so a stall does not skip the slide
+    layoutAnimating_ = layoutTween_.active();
+
     for (const auto& person : people) {
-        auto it = treePoints_.find(person.id);
-        if (it == treePoints_.end()) continue;
-        nodePositions_[person.id] = ImVec2(static_cast<float>(it->second.x) * kTreeSpacingX, static_cast<float>(it->second.y) * kTreeSpacingY);
+        const auto target = targetOf(person.id);
+        if (!target) continue;
+        if (auto slide = layoutTween_.value(person.id))
+            nodePositions_[person.id] = ImVec2(slide->x, slide->y);
+        else
+            nodePositions_[person.id] = *target;
         nodeVelocities_[person.id] = ImVec2(0.0f, 0.0f);  // so the graph layout starts calm if you switch back
     }
+
+    if (!layoutAnimating_)
+        layoutTween_.clear();  // the frame a slide ends still wrote the exact targets above
 }
 
 void Window::renderCanvas(
@@ -289,10 +324,32 @@ void Window::renderCanvas(
     ImVec2 canvasSize = ImGui::GetWindowSize();
     camera_.setViewport(canvasOrigin, canvasSize);
 
-    if (layoutMode_ == LayoutMode::Tree)
-        applyTreeLayout(people, relationships);
-    else
-        updateLayout(people, relationships);
+    const bool treeNow = layoutMode_ == LayoutMode::Tree;
+    if (treeNow != treeWasShown_) {  // the frame we switched views
+        const float target = treeNow ? 1.0f : 0.0f;
+        const float from = std::min(std::max(elbowBlend_.value(), 0.0f), 1.0f);  // a switch mid-blend continues from where it is
+        elbowBlend_ = anim::Tween<float>(from, target, settings_.layoutAnimationSeconds);  // 0s finishes at once
+    }
+    elbowBlend_.update(std::min(ImGui::GetIO().DeltaTime, 0.1f));
+    const float elbowAmount = elbowBlend_.value();
+    
+    if (treeNow) {
+        graphBlend_.cancel();  // leaving a Tree -> Graph blend: the shown positions are the start of the slide
+        graphPhysics_.clear();
+        graphBlendFrom_.clear();
+        applyTreeLayout(people, relationships, !treeWasShown_);
+    }
+    else {
+        layoutTween_.clear();
+        layoutAnimating_ = false;
+        if (treeWasShown_ && settings_.layoutAnimationSeconds > 0.0f) {  // the frame we switched to Graph
+            graphBlendFrom_ = nodePositions_;
+            graphPhysics_.clear();
+            graphBlend_ = anim::Tween<float>(0.0f, 1.0f, settings_.layoutAnimationSeconds);
+        }
+        stepGraphLayout(people, relationships);
+    }
+    treeWasShown_ = treeNow;
 
     std::unordered_set<std::string> currentIds;
     for (const auto& person : people) currentIds.insert(person.id);
@@ -447,7 +504,7 @@ void Window::renderCanvas(
     // Tree mode: each child's parents, and which pairs are couples, so children can hang from the couple's midpoint.
     std::map<std::string, std::vector<std::string>> parentsOf;
     std::set<std::pair<std::string, std::string>> couplePairs;
-    if (layoutMode_ == LayoutMode::Tree) {
+    if (elbowAmount > 0.0f) {
         for (const auto& rel : relationships) {
             if (rel.type == gedcomx::kParentChildType) {
                 parentsOf[rel.person2Id].push_back(rel.person1Id);
@@ -462,8 +519,8 @@ void Window::renderCanvas(
     // Tree mode: every family's elbow bar gets its own lane (height) in the gap between two rows, so bars
     // of different families that cross horizontally don't draw on top of each other.
     // Done in world units, so lanes don't change while you zoom or pan
-    std::map<std::pair<std::string, std::string>, float> busFraction;  // (parent, child) -> how far down the gap, 0..1
-    if (layoutMode_ == LayoutMode::Tree) {
+    if (layoutMode_ == LayoutMode::Tree && !layoutAnimating_) {
+        busFraction_.clear();
         struct Family {
             float left = 0.0f;
             float right = 0.0f;
@@ -517,7 +574,7 @@ void Window::renderCanvas(
             for (size_t i = 0; i < members.size(); ++i) {
                 const float fraction = static_cast<float>(lanes.laneOf[i] + 1) / static_cast<float>(lanes.laneCount + 1);
                 for (const auto& edge : members[i]->edges) {
-                    busFraction[edge] = fraction;
+                    busFraction_[edge] = fraction;
                 }
             }
         }
@@ -534,7 +591,7 @@ void Window::renderCanvas(
         const whp::RelationshipStyle style = whp::relationshipStyleFor(rel);
         const ImU32 lineColor = lineColorFor(style.color);
 
-        if (layoutMode_ == LayoutMode::Tree) {
+        if (elbowAmount > 0.0f) {
             // Start at the midpoint of the couple if this parent has a partner who is also this child's parent
             ImVec2 anchor = a;
             for (const auto& other : parentsOf[rel.person2Id]) {
@@ -548,15 +605,23 @@ void Window::renderCanvas(
 
             const float childTop = b.y - halfOf(rel.person2Id).h;
             if (childTop > anchor.y + 1.0f) {  // child is below: draw the elbow
-                const auto laneIt = busFraction.find({ rel.person1Id, rel.person2Id });
-                const float fraction = laneIt != busFraction.end() ? laneIt->second : 0.5f;
+                const auto laneIt = busFraction_.find({ rel.person1Id, rel.person2Id });
+                const float fraction = laneIt != busFraction_.end() ? laneIt->second : 0.5f;
                 const float busY = anchor.y + (childTop - anchor.y) * fraction;
-                drawPatternLine(drawList, anchor, ImVec2(anchor.x, busY), lineColor, 2.0f, style.pattern);
-                drawPatternLine(drawList, ImVec2(anchor.x, busY), ImVec2(b.x, busY), lineColor, 2.0f, style.pattern);
-                drawPatternLine(drawList, ImVec2(b.x, busY), ImVec2(b.x, childTop), lineColor, 2.0f, style.pattern);
+                const ImVec2 end(b.x, childTop);
+
+                // Straight line (k = 0) and elbow (k = 1) share these two inner points
+                const float k = elbowAmount;
+                const ImVec2 m1(anim::lerp(anchor.x + (end.x - anchor.x) / 3.0f, anchor.x, k),
+                    anim::lerp(anchor.y + (end.y - anchor.y) / 3.0f, busY, k));
+                const ImVec2 m2(anim::lerp(anchor.x + (end.x - anchor.x) * 2.0f / 3.0f, end.x, k),
+                    anim::lerp(anchor.y + (end.y - anchor.y) * 2.0f / 3.0f, busY, k));
+                drawPatternLine(drawList, anchor, m1, lineColor, 2.0f, style.pattern);
+                drawPatternLine(drawList, m1, m2, lineColor, 2.0f, style.pattern);
+                drawPatternLine(drawList, m2, end, lineColor, 2.0f, style.pattern);
                 continue;
+                // otherwise fall through to the straight arrow
             }
-            // otherwise fall through to the straight arrow
         }
 
         if (rel.type != gedcomx::kParentChildType) {
@@ -1009,5 +1074,40 @@ void Window::renderContextMenus(const std::vector<gedcomx::Person>& people) {
         if (ImGui::MenuItem("Go to Person...")) requestGoToPersonModal();
         ImGui::EndDisabled();
         ImGui::EndPopup();
+    }
+}
+
+// Tree -> Graph. The physics keeps running from the tree positions, as before. What changes is what is SHOWN:
+// positions are blended from the tree arrangement toward the physics' own, over the Settings duration.
+void Window::stepGraphLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships) {
+    if (!draggedNodeId_.empty())
+        graphBlend_.cancel();  // grabbing a node ends the blend: what is shown becomes the real position
+
+    const bool blending = !graphBlend_.finished();
+    if (blending) {
+        // Last frame the shown positions replaced the real ones; put the real ones back before stepping
+        for (const auto& [id, pos] : graphPhysics_) {
+            auto it = nodePositions_.find(id);
+            if (it != nodePositions_.end())
+                it->second = pos;
+        }
+    }
+
+    updateLayout(people, relationships);
+
+    if (!blending) {
+        graphPhysics_.clear();
+        graphBlendFrom_.clear();
+        return;
+    }
+
+    graphBlend_.update(std::min(ImGui::GetIO().DeltaTime, 0.1f));
+    graphPhysics_ = nodePositions_;  // the real positions, kept for next frame
+    const float t = graphBlend_.value();
+    for (const auto& person : people) {
+        auto from = graphBlendFrom_.find(person.id);
+        auto now = nodePositions_.find(person.id);
+        if (from == graphBlendFrom_.end() || now == nodePositions_.end()) continue;  // a new person just appears
+        now->second = ImVec2(anim::lerp(from->second.x, now->second.x, t), anim::lerp(from->second.y, now->second.y, t));
     }
 }

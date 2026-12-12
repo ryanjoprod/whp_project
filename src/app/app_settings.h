@@ -11,6 +11,7 @@ struct AppSettings {
 	float damping = 0.85f;
 	float centeringStrength = 0.01f;
 	float lodZoomThreshold = 0.4f;
+	float layoutAnimationSeconds = 0.4f;  // Graph -> Tree slide; 0 = no animation
 };
 
 std::string serializeAppSettings(const AppSettings& settings);
