@@ -46,8 +46,8 @@ void Camera::zoomAt(ImVec2 screenPos, float zoomFactor) {
 	zoom_ = std::clamp(zoom_ * zoomFactor, 0.05f, 5.0f);
 
 	ImVec2 worldAfter = screenToWorld(screenPos);
-	offset_.x = worldBefore.x - worldAfter.x;
-	offset_.y = worldBefore.y - worldAfter.y;
+	offset_.x += worldBefore.x - worldAfter.x;
+	offset_.y += worldBefore.y - worldAfter.y;
 }
 
 void Camera::refitToBounds(ImVec2 minBounds, ImVec2 maxBounds, float marginPixels) {
@@ -58,7 +58,7 @@ void Camera::refitToBounds(ImVec2 minBounds, ImVec2 maxBounds, float marginPixel
 	float contentHeight = std::max(maxBounds.y - minBounds.y, 1.0f);
 
 	float availableWidth = std::max(viewportSize_.x - marginPixels * 2.0f, 1.0f);
-	float availableHeight = std::max(viewportSize_.x - marginPixels * 2.0f, 1.0f);
+	float availableHeight = std::max(viewportSize_.y - marginPixels * 2.0f, 1.0f);
 
 	float fitZoom = std::min(availableWidth / contentWidth, availableHeight / contentHeight);
 	zoom_ = std::clamp(fitZoom, 0.1f, 1.5f);
