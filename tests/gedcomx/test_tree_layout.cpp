@@ -300,3 +300,41 @@ TEST_CASE("siblings stay together when one child's partner comes from another fa
 	const bool strangerBetween = points.at("T").x > points.at("K1").x && points.at("T").x < points.at("K3").x;
 	CHECK_FALSE(strangerBetween);
 }
+
+TEST_CASE("a wide person pushes their partner further away") {
+	TreeLayoutInput in;
+	in.people = { "A", "B" };
+	in.couples = { { "A", "B" } };
+	in.rootId = "A";
+	in.personWidth["A"] = 3.0;
+
+	auto points = layoutTree(in);
+	CHECK(points.at("B").x - points.at("A").x == doctest::Approx(2.0));  // (3 + 1) / 2
+}
+
+TEST_CASE("a wide sibling pushes the next sibling away") {
+	TreeLayoutInput in;
+	in.people = { "P", "C1", "C2" };
+	in.parentChild = { { "P", "C1" },{ "P", "C2" } };
+	in.rootId = "P";
+	in.personWidth["C1"] = 3.0;
+
+	auto points = layoutTree(in);
+	CHECK(points.at("C2").x - points.at("C1").x == doctest::Approx(2.5));  // (3 + 1) / 2 + the unit gap of 0.5
+}
+
+TEST_CASE("a missing or non-positive width means the usual width") {
+	TreeLayoutInput plain;
+	plain.people = { "A", "B" };
+	plain.couples = { { "A", "B" } };
+	plain.rootId = "A";
+
+	TreeLayoutInput odd = plain;
+	odd.personWidth["A"] = 0.0;
+	odd.personWidth["B"] = -2.0;
+
+	auto a = layoutTree(plain);
+	auto b = layoutTree(odd);
+	CHECK(b.at("A").x == doctest::Approx(a.at("A").x));
+	CHECK(b.at("B").x == doctest::Approx(a.at("B").x));
+}

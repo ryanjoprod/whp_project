@@ -14,6 +14,7 @@ namespace gedcomx {
 		std::string rootId;  // the person the view is centered on
 		std::map<std::string, long long> birthSort;  // person id -> birth date sort value; missing = unknown (sorts last)
 		std::map<std::string, int> childOrder;  // person id -> position among siblings (smaller first); missing = not set
+		std::map<std::string, double> personWidth;  // person id -> width in person-widths (1.0 = the usual); missing or <= 0 = 1.0
 	};
 
 	// Which row each person goes on: the root's row is 0, ancestors are negative, descendants positive.

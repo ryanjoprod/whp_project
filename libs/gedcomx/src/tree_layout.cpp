@@ -382,11 +382,26 @@ namespace gedcomx {
 			refreshFractions();
 		}
 
+		// How wide each person is (in person-widths). Missing or not positive means the usual 1.0, which gives
+		// exactly the layout from before width existed.
+		std::vector<double> personWidth(count, 1.0);
+		for (size_t i = 0; i < count; ++i) {
+			const auto found = input.personWidth.find(input.people[i]);
+			if (found != input.personWidth.end() && found->second > 0.0)
+				personWidth[i] = found->second;
+		}
+
 		// Horizontal positions, as the center of each unit.
 		std::vector<double> width(count, 0.0);
 		std::vector<double> center(count, 0.0);
-		for (size_t unit : unitIds)
-			width[unit] = static_cast<double>(members[unit].size());
+		for (size_t unit : unitIds) {
+			for (size_t unit : unitIds) {
+				double sum = 0.0;
+				for (size_t person : members[unit])
+					sum += personWidth[person];
+				width[unit] = sum;  // partners stand side by side, so a unit is as wide as its people together
+			}
+		}
 		for (const auto& row : rows) {
 			double edge = 0.0;
 			for (size_t unit : row) {
@@ -431,11 +446,11 @@ namespace gedcomx {
 		// Spread each unit's people around its center, and put the root at x = 0;
 		std::vector<TreePoint> points(count);
 		for (size_t unit : unitIds) {
-			const double first = center[unit] - (width[unit] - 1.0) / 2.0;
-			for (size_t k = 0; k < members[unit].size(); ++k) {
-				const size_t person = members[unit][k];
-				points[person].x = first + static_cast<double>(k);
+			double edge = center[unit] - width[unit] / 2.0;
+			for (size_t person : members[unit]) {
+				points[person].x = edge + personWidth[person] / 2.0;  // the middle of this person's own slot
 				points[person].y = static_cast<double>(personRow[person]);
+				edge += personWidth[person];
 			}
 		}
 		const double rootX = rootIt != s.indexOf.end() ? points[rootIt->second].x : 0.0;
