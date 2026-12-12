@@ -10,12 +10,14 @@ add_executable(whp_tests
 	app/test_bus_lanes.cpp
 	app/test_spring_style.cpp
 	app/test_camera.cpp
+	app/test_camera_move.cpp
 	${CMAKE_SOURCE_DIR}/src/app/window_state.cpp
 	${CMAKE_SOURCE_DIR}/src/app/relationship_style.cpp
 	${CMAKE_SOURCE_DIR}/src/app/node_shape.cpp
 	${CMAKE_SOURCE_DIR}/src/app/bus_lanes.cpp
 	${CMAKE_SOURCE_DIR}/src/app/spring_style.cpp
 	${CMAKE_SOURCE_DIR}/src/app/camera.cpp
+	${CMAKE_SOURCE_DIR}/src/app/camera_move.cpp
 	animation/test_easing.cpp
 	animation/test_tween.cpp
 	gedcomx/test_person_parser.cpp

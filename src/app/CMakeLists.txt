@@ -6,6 +6,7 @@ add_executable(app WIN32
 	app.cpp
 	app_paths.cpp
 	camera.cpp
+	camera_move.cpp
 	project.cpp
 	logger.cpp
 	window.cpp

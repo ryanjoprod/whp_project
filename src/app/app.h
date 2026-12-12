@@ -68,6 +68,7 @@ private:
 	bool aggregateViewDirty_ = true;
 	std::vector<gedcomx::Person> aggregateVisiblePeople_;
 	std::unordered_map<std::string, std::vector<std::string>> aggregateContributingSourceIds_; // merged person id -> distinct source ids
+	std::unordered_map<std::string, std::string> aggregateRepresentativeOf_;  // visible person id -> the id of the node that shows them in Aggregate
 	std::vector<gedcomx::Relationship> aggregateVisibleRelationships_;
 	void rebuildAggregateView();
 

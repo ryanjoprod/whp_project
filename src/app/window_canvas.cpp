@@ -335,12 +335,14 @@ void Window::renderCanvas(
         if (ImGui::IsMouseDragging(ImGuiMouseButton_Right)) {
             ImVec2 delta = ImGui::GetIO().MouseDelta;
             camera_.pan(delta);
+            focusPersonId_.clear();  // you took over the camera
         }
 
         float wheel = ImGui::GetIO().MouseWheel;
         if (wheel != 0.0f) {
             float zoomFactor = (wheel > 0) ? 1.1f : (1.0f / 1.1f);
             camera_.zoomAt(mousePos, zoomFactor);
+            focusPersonId_.clear();
         }
     }
 
@@ -396,6 +398,34 @@ void Window::renderCanvas(
             needsRefit_ = false;  // skip the refit that loadNeighborhood asked for
         }
         centerOnRoot_ = false;
+    }
+
+    // Go To Person for someone on screen: the camera glides to their node. This runs after the layout so the
+    // position is known. In Graph mode the node can still be moving, so the target is refreshed every frame.
+    if (!focusPersonId_.empty()) {
+        const auto target = nodePositions_.find(focusPersonId_);
+        if (target == nodePositions_.end()) {
+            focusPersonId_.clear();  // not drawn in this view
+        }
+        else {
+            const anim::Vec2 to{ target->second.x, target->second.y };
+            if (!focusStarted_) {
+                const ImVec2 now = camera_.offset();
+                focusZoom_ = whp::zoomForFocus(camera_.zoom());
+                cameraMove_ = whp::CameraMove({ now.x, now.y }, camera_.zoom(), to, focusZoom_, settings_.layoutAnimationSeconds);
+                focusStarted_ = true;
+                needsRefit_ = false;
+            }
+            else {
+                cameraMove_.setTarget(to, focusZoom_);
+            }
+            cameraMove_.update(std::min(ImGui::GetIO().DeltaTime, 0.1f));
+            camera_.setState(ImVec2(cameraMove_.offset().x, cameraMove_.offset().y), cameraMove_.zoom());
+            if (cameraMove_.finished()) {
+                focusPersonId_.clear();
+                focusStarted_ = false;
+            }
+        }
     }
 
     if (needsRefit_ && !people.empty()) {

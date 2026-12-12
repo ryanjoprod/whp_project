@@ -416,6 +416,7 @@ void App::rebuildAggregateView() {
 	aggregateVisiblePeople_.clear();
 	aggregateContributingSourceIds_.clear();
 	aggregateVisibleRelationships_.clear();
+	aggregateRepresentativeOf_.clear();
 
 	if (!db_) {
 		aggregateViewDirty_ = false;
@@ -452,6 +453,9 @@ void App::rebuildAggregateView() {
 			identityToRepresentative[identity] = person.id;
 		}
 	}
+
+	for (const auto& [personId, identity] : personToIdentity)
+		aggregateRepresentativeOf_[personId] = identityToRepresentative[identity];
 
 	for (const auto& [identity, members] : identityGroups) {
 		gedcomx::Person merged;
@@ -738,13 +742,39 @@ void App::run() {
 
 		if (auto goKey = window_.consumeGoToPersonRequest()) {
 			try {
-				currentRootKey_ = *goKey;
-				reloadNeighborhoodFresh();
-				window_.requestCenterOnRoot();
-				saveProject();
+				// Who is drawn for this person in the current view? Empty means nobody.
+				auto shownIdFor = [&](const std::string& key) -> std::string {
+					const auto person = visiblePeopleMap_.find(key);
+					if (person == visiblePeopleMap_.end()) return {};  // beyond the depth setting
+					switch (window_.viewMode()) {
+					case Window::ViewMode::AllSources:
+						return key;
+					case Window::ViewMode::SingleSource:
+						return person->second.sourceId == window_.viewModeSourceId() ? key : std::string();
+					case Window::ViewMode::Aggregate: {
+						if (aggregateViewDirty_) rebuildAggregateView();
+						const auto rep = aggregateRepresentativeOf_.find(key);
+						return rep != aggregateRepresentativeOf_.end() ? rep->second : std::string();
+					}
+					}
+
+					return {};
+				};
+
+				const std::string shownId = shownIdFor(*goKey);
+				if (!shownId.empty()) {
+					window_.requestFocusOn(shownId);  // the root stays as it is
+				}
+				else {
+					Logger::log(LogLevel::Info, "That person is outside the current view (depth or layer), so the view is re-rooted on them.");
+					currentRootKey_ = *goKey;
+					reloadNeighborhoodFresh();
+					window_.requestCenterOnRoot();
+					saveProject();
+				}
 			}
 			catch (const std::exception& e) {
-			Logger::log(LogLevel::Error, std::string("Failed to go to person: ") + e.what());
+				Logger::log(LogLevel::Error, std::string("Failed to go to person: ") + e.what());
 			}
 		}
 

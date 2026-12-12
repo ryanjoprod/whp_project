@@ -32,6 +32,7 @@
 #include "gedcomx/type_choices.h"
 
 #include "camera.h"
+#include "camera_move.h"
 #include "app_settings.h"
 #include "window_state.h"
 
@@ -112,6 +113,11 @@ public:
 	void setRootPerson(const std::string & id) { rootPersonId_ = id; }  // the person the view is centered on
 	void setEvictedCount(size_t n) { evictedCount_ = n; }
 	void requestCenterOnRoot() { centerOnRoot_ = true; }  // keeps zoom, recent on the root person
+	void requestFocusOn(const std::string& personId) {  // Go To Person for someone already on screen: glide the camera to them
+		focusPersonId_ = personId;
+		focusStarted_ = false;
+		selectedPersonId_ = personId;  // the node that is drawn (in Aggregate it is the merged node's id)
+	}
 	
 	// File menu requests
 	void requestOpenFileDialog();
@@ -406,6 +412,10 @@ private:
 	Camera camera_;
 	bool needsRefit_ = true;  // set true whenever the visible node set changes
 	bool centerOnRoot_ = false;
+	std::string focusPersonId_;  // non-empyt while the camera is gliding to this person
+	bool focusStarted_ = false;  // the glide is built on the first frame, from where the camera is then
+	float focusZoom_ = 1.0f;
+	whp::CameraMove cameraMove_;
 	size_t evictedCount_ = 0;  // people the node cap removed on the last load; shown in the stats overlay
 
 	// File menu requests
