@@ -234,6 +234,7 @@ public:
 	LayoutMode layoutMode_ = LayoutMode::Graph;
 	std::string rootPersonId_;
 	gedcomx::TreeLayoutInput lastTreeInput_;  // what the tree positions below were computed from
+	std::unordered_map<std::string, double> treeWidthCache_;  // full name -> width in person-widths; text does not change with the zoom
 	std::map<std::string, gedcomx::TreePoint> treePoints_;
 	anim::TweenGroup<std::string, anim::Vec2> layoutTween_;  // the Graph -> Tree slide (issue #20)
 	bool layoutAnimating_ = false;  // true while nodes are sliding: Tree lines are drawn straight until the ends

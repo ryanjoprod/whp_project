@@ -46,6 +46,8 @@ namespace {
     constexpr float kTreeSpacingX = 140.0f;  // world units per person-width of the tree layout
     constexpr float kTreeSpacingY = 120.0f;  // world units per row
     constexpr float kBusLaneGap = 5.0f;  // world units: bars closer than this horizontally get different lanes
+    constexpr float kTreeLayoutZoom = 0.7f;  // the zoom the tree makes room for: pills stay clear of each other down to here
+    constexpr float kTreePillGap = 16.0f;  // screen pixels, at that zoom, kept free between neighboring pills
 
     ImU32 lineColorFor(whp::LineColor color) {
         switch (color) {
@@ -207,8 +209,30 @@ void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std:
 void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, bool animateFromCurrent) {
     gedcomx::TreeLayoutInput input;
     input.rootId = rootPersonId_;
+
+    // How wide a person's pill is, in person-widths, at the referemce zoom. Never narrower than 1.0, so the
+    // layout only gets wider for long names. Text measuring is slow, so each name is measured ones.
+    auto widthOf = [&](const std::string& name) {
+        const auto cached = treeWidthCache_.find(name);
+        if (cached != treeWidthCache_.end()) return cached->second;
+
+        const std::string label = whp::ellipsize(name, kMaxLabelWidth,
+            [](const std::string& s) {
+                return ImGui::CalcTextSize(s.c_str()).x;
+            });
+        const float pillPixels = ImGui::CalcTextSize(label.c_str()).x + 2.0f * kLabelPadX;
+        const float worldWidth = (pillPixels + kTreePillGap) / kTreeLayoutZoom;
+        const double width = std::max(1.0, static_cast<double>(worldWidth / kTreeSpacingX));
+
+        if (treeWidthCache_.size() > 5000)
+            treeWidthCache_.clear();  // names that were edited away
+        treeWidthCache_.emplace(name, width);
+        return width;
+    };
+
     for (const auto& person : people) {
         input.people.push_back(person.id);
+        input.personWidth[person.id] = widthOf(person.primaryFullText());
         if (const auto* birth = person.primaryBirthFact(); birth && birth->date.sortValue)
             input.birthSort[person.id] = *birth->date.sortValue;
     }
@@ -229,7 +253,8 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
         && input.parentChild == lastTreeInput_.parentChild
         && input.rootId == lastTreeInput_.rootId
         && input.birthSort == lastTreeInput_.birthSort
-        && input.childOrder == lastTreeInput_.childOrder;
+        && input.childOrder == lastTreeInput_.childOrder
+        && input.personWidth == lastTreeInput_.personWidth;
     if (!unchanged) {
         treePoints_ = gedcomx::layoutTree(input);
         lastTreeInput_ = std::move(input);
