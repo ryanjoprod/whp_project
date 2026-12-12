@@ -444,10 +444,11 @@ void App::rebuildAggregateView() {
 		personToIdentity[person.id] = identity;
 		identityGroups[identity].push_back(person);
 
-		// First memeber seen for a group becomes its representative - its
-		// real row-key becomes the merged node's id, so re-rooting/"Explore
-		// from here" keeps working normally on a merged mode.
-		if (identityToRepresentative.find(identity) == identityToRepresentative.end()) {
+		// the first member seen represents its group, except that the current root always represents its own
+		// group. The tree is anchored on the root's id: a root that is merge away leaves the whole layout
+		// unanchored and shifted compared with the other layers.
+		const auto existing = identityToRepresentative.find(identity);
+		if ( existing == identityToRepresentative.end() || person.id == currentRootKey_) {
 			identityToRepresentative[identity] = person.id;
 		}
 	}
