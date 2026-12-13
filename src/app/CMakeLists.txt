@@ -27,6 +27,7 @@ add_executable(app WIN32
 	node_shape.cpp
 	bus_lanes.cpp
 	spring_style.cpp
+	edge_route.cpp
 )
 
 target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared imgui::imgui)
