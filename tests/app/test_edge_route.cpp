@@ -9,12 +9,12 @@ using whp::Slot;
 using Rows = std::vector<std::vector<Slot>>;
 
 TEST_CASE("With nobody in the way the preferred x is kept") {
-	const auto none = whp::findStreet({}, 3.0f, 5.0f);
+	const auto none = whp::findStreet({}, 3.0f, 0.5f);
 	REQUIRE(none.has_value());
 	CHECK(*none == 3.0f);
 
 	const Rows empty = { {},{} };
-	const auto emptyRows = whp::findStreet(empty, 3.0f, 5.0f);
+	const auto emptyRows = whp::findStreet(empty, 3.0f, 0.5f);
 	REQUIRE(emptyRows.has_value());
 	CHECK(*emptyRows == 3.0f);
 }
@@ -63,7 +63,7 @@ TEST_CASE("The outside of the rows is never a street") {
 
 TEST_CASE("Blocks in different rows are all avoided") {
 	// row 1: (-0.5, 2.5) (3.5, 6.5)	row 2: (5.7, 8.5) (11.5, 14.5)	merged: (3.5, 8.5) in the middle
-	const Rows rows = { { { 0.0f, 2.0f }, { 4.0f, 6.0f } }, { { 6.2f, 8.0f }, { 12.0f, 14.5f } } };
+	const Rows rows = { { { 0.0f, 2.0f }, { 4.0f, 6.0f } }, { { 6.2f, 8.0f }, { 12.0f, 14.0f } } };
 
 	// stepping only past row 1's block (to 6.5) would land inside row 2's block
 	const auto left = whp::findStreet(rows, 5.0f, 0.5f);

@@ -26,7 +26,7 @@ namespace whp {
 		std::vector<Slot> merged;
 		for (const Slot& range : blocked) {
 			if (!merged.empty() && range.left < merged.back().right - kTouch) {
-				merged.back().right - std::max(merged.back().right, range.right);
+				merged.back().right = std::max(merged.back().right, range.right);
 			}
 			else {
 				merged.push_back(range);
@@ -34,7 +34,7 @@ namespace whp {
 		}
 
 		for (size_t k = 0; k < merged.size(); ++k) {
-			const Slot& block = merged(k);
+			const Slot& block = merged[k];
 			if (preferred <= block.left || preferred >= block.right) continue;
 
 			// Blocked. Only and end that has another block beyond it is a street between people;
