@@ -252,7 +252,12 @@ public:
 	void stepGraphLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships);
 	anim::Tween<float> elbowBlend_;  // 0 = straight lines (Graph), 1 = elbows (Tree)
 	std::map<std::pair<std::string, std::string>, float> busFraction_;  // lanes from the last settled Tree frame
-
+	struct LongRoute {  // a parent-child link crosses more than one row
+		float streetX = 0.0f;  // world x of the long vertical, found by whp::findStreet
+		float topFraction = 0.5f;  // lane of the bar under the parent (same meaning as busFraction_)
+		float bottomFraction = 0.5f;  // lane of the jog above the child
+	};
+	std::map<std::pair<std::string, std::string>, LongRoute> longRoutes_;  // from the last settled Tree frame
 
 	// Go to person
 	void requestGoToPersonModal() {

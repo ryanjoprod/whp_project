@@ -144,3 +144,4 @@ Built for issue #20 (animate switching between Graph and Tree, closed), and mean
 - Is RmlUi (HarfBuzz/FreeType based) worth evaluating before building a toolkit? Check its RTL support first.
 - What labels are shown at which zoom levels (LOD rules)?
 - Profile first: how much of a large load is database time, layout, eviction or drawing? That decides what is worth threading.
+- Long parent-child links in dense trees (issue #34, decision 43): 5 of the 10 long links on the fake project still run close beside pills, because the rows they cross hold up to 51 people. If that bothers us with real data: draw non-primary long links dimmer, or as stubs with the full line shown while a person is selected. The Map view or a minimap (issue #36) may change what matters here.

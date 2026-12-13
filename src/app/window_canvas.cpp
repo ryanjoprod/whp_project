@@ -13,6 +13,7 @@
 #include "relationship_style.h"
 #include "node_shape.h"
 #include "bus_lanes.h"
+#include "edge_route.h"
 #include "spring_style.h"
 
 namespace {
@@ -48,6 +49,8 @@ namespace {
     constexpr float kBusLaneGap = 5.0f;  // world units: bars closer than this horizontally get different lanes
     constexpr float kTreeLayoutZoom = 0.7f;  // the zoom the tree makes room for: pills stay clear of each other down to here
     constexpr float kTreePillGap = 16.0f;  // screen pixels, at that zoom, kept free between neighboring pills
+    constexpr float kStreetWideMargin = kTreeSpacingX;  // a long link first wants a street one person-width clear of everyone
+    constexpr float kStreetTightMargin = 0.15f * kTreeSpacingX;  // ...and settles for this when no wide streets exist
 
     ImU32 lineColorFor(whp::LineColor color) {
         switch (color) {
@@ -576,13 +579,48 @@ void Window::renderCanvas(
     // Done in world units, so lanes don't change while you zoom or pan
     if (layoutMode_ == LayoutMode::Tree && !layoutAnimating_) {
         busFraction_.clear();
-        struct Family {
+        longRoutes_.clear();
+
+        using EdgeKey = std::pair<std::string, std::string>;
+        enum class BarRole { Normal, Top, Bottom };
+        struct BarLink {
+            EdgeKey edge;
+            BarRole role;
+        };
+        struct Bar {
             float left = 0.0f;
             float right = 0.0f;
-            std::vector<std::pair<std::string, std::string>> edges;
+            std::vector<BarLink> links;
         };
-        // key: parent row y, child row y, anchor x (all world units)
-        std::map<std::tuple<float, float, float>, Family> families;
+
+        // key: y of the row above the gap, y of the row below it, x that owns the bar (all world units)
+        std::map<std::tuple<float, float, float>, Bar> bars;
+        auto addBar = [&](float gapTop, float gapBottom, float ownerX, float x1, float x2, const EdgeKey& edge, BarRole role) {
+            const auto key = std::make_tuple(gapTop, gapBottom, ownerX);
+            const bool isNew = bars.find(key) == bars.end();
+            Bar& bar = bars[key];
+            if (isNew) {
+                bar.left = bar.right = ownerX;
+            }
+            bar.left = std::min(bar.left, std::min(x1, x2));
+            bar.right = std::max(bar.right, std::max(x1, x2));
+            bar.links.push_back({ edge, role });
+        };
+
+        auto rowOf = [](float y) {
+            return static_cast<int>(std::lround(y / kTreeSpacingY));
+            };
+
+        // Who stands in each row, as the x-range the layout reserved for them
+        std::map<int, std::vector<whp::Slot>> rowSlots;
+        for (const auto& person : people) {
+            auto pos = nodePositions_.find(person.id);
+            if (pos == nodePositions_.end()) continue;
+            auto widthIt = lastTreeInput_.personWidth.find(person.id);
+            const double width = (widthIt != lastTreeInput_.personWidth.end() && widthIt->second > 0.0) ? widthIt->second : 1.0;
+            const float half = static_cast<float>(width) * kTreeSpacingX * 0.5f;
+            rowSlots[rowOf(pos->second.y)].push_back({ pos->second.x - half, pos->second.x + half });
+        }
 
         for (const auto& rel : relationships) {
             if (rel.type != gedcomx::kParentChildType) continue;
@@ -603,33 +641,59 @@ void Window::renderCanvas(
                 break;
             }
 
-            const auto key = std::make_tuple(parent.y, child.y, anchorX);
-            const bool isNew = families.find(key) == families.end();
-            Family& family = families[key];
-            if (isNew) {
-                family.left = family.right = anchorX;
+            const EdgeKey edge{ rel.person1Id, rel.person2Id };
+            const int parentRow = rowOf(parent.y);
+            const int childRow = rowOf(child.y);
+            if (childRow - parentRow <= 1) {  // the child is in the next row: one bar in one gap
+                addBar(parent.y, child.y, anchorX, anchorX, child.x, edge, BarRole::Normal);
+                continue;
             }
-            family.left = std::min(family.left, child.x);
-            family.right = std::max(family.right, child.x);
-            family.edges.emplace_back(rel.person1Id, rel.person2Id);
+
+            // A long link crosses the rows in between. Look for a street through all of them, nearest the
+            // parent's anchor: first a wide one, then a tight one. With no street at all, it drops at the child.
+            std::vector<std::vector<whp::Slot>> between;
+            for (int row = parentRow + 1; row < childRow; ++row) {
+                auto found = rowSlots.find(row);
+                if (found != rowSlots.end())
+                    between.push_back(found->second);
+            }
+            auto street = whp::findStreet(between, child.x, kStreetWideMargin);
+            if (!street) {
+                street = whp::findStreet(between, child.x, kStreetTightMargin);
+            }
+            const float streetX = street.value_or(child.x);
+
+            longRoutes_[edge] = LongRoute{ streetX, 0.5f, 0.5f };
+            addBar(parent.y, parent.y + kTreeSpacingY, anchorX, anchorX, streetX, edge, BarRole::Top);
+            if (streetX != child.x) {
+                addBar(child.y - kTreeSpacingY, child.y, streetX, streetX, child.x, edge, BarRole::Bottom);
+            }
         }
 
-        // Lanes are per row gap: only families between the same two rows can overlap
-        std::map<std::pair<float, float>, std::vector<const Family*>> gaps;
-        for (const auto& [key, family] : families) {
-            gaps[{ std::get<0>(key), std::get<1>(key) }].push_back(&family);
+        // Lanes are per row gap: only bars between the same two rows can overlap
+        std::map<std::pair<float, float>, std::vector<const Bar*>> gaps;
+        for (const auto& [key, bar] : bars) {
+            gaps[{ std::get<0>(key), std::get<1>(key) }].push_back(&bar);
         }
         for (const auto& [gapKey, members] : gaps) {
             std::vector<whp::BarSpan> spans;
             spans.reserve(members.size());
-            for (const Family* family : members) {
-                spans.push_back({ family->left, family->right });
+            for (const Bar* bar : members) {
+                spans.push_back({ bar->left, bar->right });
             }
             const whp::BusLanes lanes = whp::assignBusLanes(spans, kBusLaneGap);
             for (size_t i = 0; i < members.size(); ++i) {
                 const float fraction = static_cast<float>(lanes.laneOf[i] + 1) / static_cast<float>(lanes.laneCount + 1);
-                for (const auto& edge : members[i]->edges) {
-                    busFraction_[edge] = fraction;
+                for (const auto& link : members[i]->links) {
+                    if (link.role == BarRole::Normal) {
+                        busFraction_[link.edge] = fraction;
+                    }
+                    else if (link.role == BarRole::Top) {
+                        longRoutes_[link.edge].topFraction = fraction;
+                    }
+                    else {
+                        longRoutes_[link.edge].bottomFraction = fraction;
+                    }
                 }
             }
         }
@@ -660,21 +724,52 @@ void Window::renderCanvas(
 
             const float childTop = b.y - halfOf(rel.person2Id).h;
             if (childTop > anchor.y + 1.0f) {  // child is below: draw the elbow
-                const auto laneIt = busFraction_.find({ rel.person1Id, rel.person2Id });
-                const float fraction = laneIt != busFraction_.end() ? laneIt->second : 0.5f;
-                const float busY = anchor.y + (childTop - anchor.y) * fraction;
                 const ImVec2 end(b.x, childTop);
-
-                // Straight line (k = 0) and elbow (k = 1) share these two inner points
                 const float k = elbowAmount;
-                const ImVec2 m1(anim::lerp(anchor.x + (end.x - anchor.x) / 3.0f, anchor.x, k),
-                    anim::lerp(anchor.y + (end.y - anchor.y) / 3.0f, busY, k));
-                const ImVec2 m2(anim::lerp(anchor.x + (end.x - anchor.x) * 2.0f / 3.0f, end.x, k),
-                    anim::lerp(anchor.y + (end.y - anchor.y) * 2.0f / 3.0f, busY, k));
-                drawPatternLine(drawList, anchor, m1, lineColor, 2.0f, style.pattern);
-                drawPatternLine(drawList, m1, m2, lineColor, 2.0f, style.pattern);
-                drawPatternLine(drawList, m2, end, lineColor, 2.0f, style.pattern);
+
+                // The bend points between the anchor and the child. A line inside one row gap has two; a long
+                // link has four: along the bar under the parent, down the street, along the jog above the child
+                ImVec2 bend[4];
+                int bendCount = 2;
+                const auto routeIt = longRoutes_.find({ rel.person1Id, rel.person2Id });
+                if (routeIt != longRoutes_.end()) {
+                    const LongRoute& route = routeIt->second;
+                    const float step = kTreeSpacingY * camera_.zoom();  // one row, in screen pixels
+                    const float halfHeight = halfOf(rel.person2Id).h;
+                    const float rowBelowTop = anchor.y + step - halfHeight;  // top of the pills in the row under the parent
+                    const float rowAboveBottom = b.y - step;  // y of the row above the child
+                    const float busTopY = anchor.y + (rowBelowTop - anchor.y) * route.topFraction;
+                    const float busBottomY = rowAboveBottom + (childTop - rowAboveBottom) * route.bottomFraction;
+                    const float streetX = camera_.worldToScreen(ImVec2(route.streetX, it2->second.y)).x;
+                    bend[0] = ImVec2(anchor.x, busTopY);
+                    bend[1] = ImVec2(streetX, busTopY);
+                    bend[2] = ImVec2(streetX, busBottomY);
+                    bend[3] = ImVec2(end.x, busBottomY);
+                    bendCount = 4;
+                }
+                else {
+                    const auto laneIt = busFraction_.find({ rel.person1Id, rel.person2Id });
+                    const float fraction = laneIt != busFraction_.end() ? laneIt->second : 0.5f;
+                    const float busY = anchor.y + (childTop - anchor.y) * fraction;
+                    bend[0] = ImVec2(anchor.x, busY);
+                    bend[1] = ImVec2(end.x, busY);
+                }
+
+                // Straight line (k = 0) and elbow (k = 1) share the same points: each bend starts evenly
+                // spaced along the straight line and moves to its elbow position
+                ImVec2 points[6];
+                points[0] = anchor;
+                for (int i = 0; i < bendCount; ++i) {
+                    const float t = static_cast<float>(i + 1) / static_cast<float>(bendCount + 1);
+                    points[i + 1] = ImVec2(anim::lerp(anchor.x + (end.x - anchor.x) * t, bend[i].x, k),
+                        anim::lerp(anchor.y + (end.y - anchor.y) * t, bend[i].y, k));
+                }
+                points[bendCount + 1] = end;
+                for (int i = 0; i <= bendCount; ++i) {
+                    drawPatternLine(drawList, points[i], points[i + 1], lineColor, 2.0f, style.pattern);
+                }
                 continue;
+
                 // otherwise fall through to the straight arrow
             }
         }
