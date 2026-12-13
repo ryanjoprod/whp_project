@@ -213,7 +213,7 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
     gedcomx::TreeLayoutInput input;
     input.rootId = rootPersonId_;
 
-    // How wide a person's pill is, in person-widths, at the referemce zoom. Never narrower than 1.0, so the
+    // How wide a person's pill is, in person-widths, at the reference zoom. Never narrower than 1.0, so the
     // layout only gets wider for long names. Text measuring is slow, so each name is measured ones.
     auto widthOf = [&](const std::string& name) {
         const auto cached = treeWidthCache_.find(name);
@@ -764,10 +764,37 @@ void Window::renderCanvas(
                     points[i + 1] = ImVec2(anim::lerp(anchor.x + (end.x - anchor.x) * t, bend[i].x, k),
                         anim::lerp(anchor.y + (end.y - anchor.y) * t, bend[i].y, k));
                 }
-                points[bendCount + 1] = end;
+
+                // The head sits on the END of the drawn line: its tip is on the child's top edge and it points along the
+                // last segment, so it follows the line through the whole Graph <-> Tree morph. The line stops at the base
+                // of the head.
+                ImVec2 lineEnd = end;
+                ImVec2 headBase = end, headLeft = end, headRight = end;
+                bool drawHead = false;
+                if (rel.type == gedcomx::kParentChildType) {
+                    const ImVec2 prev = points[bendCount];
+                    const float dx = end.x - prev.x, dy = end.y - prev.y;
+                    const float segLen = std::sqrt(dx * dx + dy * dy);
+                    if (segLen >= 1.0f) {
+                        const float headLen = std::min(std::clamp(baseRadius * 0.6f, 6.0f, 14.0f), segLen);
+                        const ImVec2 dir(dx / segLen, dy / segLen);
+                        const ImVec2 perp(-dir.y, dir.x);
+                        const float half = headLen * 0.45f;
+                        headBase = ImVec2(end.x - dir.x * headLen, end.y - dir.y * headLen);
+                        headLeft = ImVec2(headBase.x + perp.x * half, headBase.y + perp.y * half);
+                        headRight = ImVec2(headBase.x - perp.x * half, headBase.y - perp.y * half);
+                        lineEnd = headBase;
+                        drawHead = true;
+                    }
+                }
+                points[bendCount + 1] = lineEnd;
                 for (int i = 0; i <= bendCount; ++i) {
                     drawPatternLine(drawList, points[i], points[i + 1], lineColor, 2.0f, style.pattern);
                 }
+                if (drawHead) {
+                    drawList->AddTriangleFilled(end, headLeft, headRight, lineColor);
+                }
+
                 continue;
 
                 // otherwise fall through to the straight arrow

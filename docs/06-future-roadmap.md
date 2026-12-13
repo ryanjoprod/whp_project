@@ -123,7 +123,7 @@ Built for issue #20 (animate switching between Graph and Tree, closed), and mean
 1. Done: `libs/animation`, a pure, unit-tested core with no ImGui or SDL (decision 37): time is passed in, easing functions, `Tween` and `TweenGroup` for floats and 2D vectors, cancel, and retarget in the middle of an animation (switching layout twice quickly does not jump). Not done: a sequence/timeline.
 2. Done: driven once per frame from `renderCanvas` with the frame delta; no threads. The duration is a Settings slider (Layout Switch, default 0.4 s, 0-1 s, 0 = instant).
 3. Done: node positions Graph -> Tree (slide) and Tree -> Graph (blend into the physics), and the parent-child lines morph between elbows and straight lines. Done: the camera glide for Go To Person (`whp::CameraMove`, decision 41). Next: panel transitions; the camera could also glide on a refit.
-4. Ideas: fade the arrowhead during the elbow morph; compute the bus lanes from the tree's target positions so the first Graph -> Tree has no height snap; move the library into the UI toolkit (Phase E).
+4. Done: the arrowhead sits on the end of the line and follows it through the elbow morph, so Tree mode shows heads (decision 37); its motion during the morph still looks odd and can be tuned. Ideas: compute the bus lanes from the tree's target positions so the first Graph -> Tree has no height snap (issue #39); move the library into the UI toolkit (Phase E).
 
 ## Risks and costs
 

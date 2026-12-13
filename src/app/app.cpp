@@ -446,7 +446,7 @@ void App::rebuildAggregateView() {
 		identityGroups[identity].push_back(person);
 
 		// the first member seen represents its group, except that the current root always represents its own
-		// group. The tree is anchored on the root's id: a root that is merge away leaves the whole layout
+		// group. The tree is anchored on the root's id: a root that is merged away leaves the whole layout
 		// unanchored and shifted compared with the other layers.
 		const auto existing = identityToRepresentative.find(identity);
 		if ( existing == identityToRepresentative.end() || person.id == currentRootKey_) {
@@ -475,7 +475,7 @@ void App::rebuildAggregateView() {
 	}
 
 	// Resolve edges: a relationship between two persons who now share a
-	// merged identity is internal to that merge and gets droppped; edges
+	// merged identity is internal to that merge and gets dropped; edges
 	// between different identities are kept, remapped onto each identity's
 	// representative id, and de-duplicated (two source relationships could
 	// both connect the same pair of now-merged people).
