@@ -479,7 +479,7 @@ void App::rebuildAggregateView() {
 	// between different identities are kept, remapped onto each identity's
 	// representative id, and de-duplicated (two source relationships could
 	// both connect the same pair of now-merged people).
-	std::map<std::pair<std::string, std::string>, size_t> seenPairs;  // pair -> index in aggregateVisibleRelationships_
+	std::map<std::tuple<std::string, std::string, std::string>, size_t> seenPairs;  // (type, a, b) -> index in aggregateVisibleRelationships_
 	for (const auto& rel : visibleRelationships_) {
 		auto it1 = personToIdentity.find(rel.person1Id);
 		auto it2 = personToIdentity.find(rel.person2Id);
@@ -489,7 +489,8 @@ void App::rebuildAggregateView() {
 		std::string rep1 = identityToRepresentative[it1->second];
 		std::string rep2 = identityToRepresentative[it2->second];
 
-		auto pairKey = rep1 < rep2 ? std::make_pair(rep1, rep2) : std::make_pair(rep2, rep1);
+		const bool sortedPair = rel.type == "http://gedcomx.org/Couple" && rep2 < rep1;  // a couple is the same either way round
+		auto pairKey = std::make_tuple(rel.type, sortedPair ? rep2 : rep1, sortedPair ? rep1 : rep2);
 		auto [seen, isNew] = seenPairs.try_emplace(pairKey, aggregateVisibleRelationships_.size());
 		if (!isNew) {
 			// The same link from another source: keep the smallest order either one knows.
