@@ -749,28 +749,58 @@ void Window::renderCanvas(
             "Sources: " + std::to_string(knownSources.size())
         };
 
-        const float pad = 10.0f;
-        float y = canvasOrigin.y + pad;
-        for (const auto& line : lines) {
-            ImVec2 size = ImGui::CalcTextSize(line.c_str());
-            drawList->AddText(ImVec2(canvasOrigin.x + canvasSize.x - size.x - pad, y),
-                IM_COL32(180, 180, 180, 255), line.c_str());
-            y += size.y + 2.0f;
-        }
+        const float pad = 10.0f;  // panel edge to canvas edge
+        const float inner = 8.0f;  // panel edge to its text
+        const float lineGap = 2.0f;
+        const float legendGap = 6.0f;
+        const float swatchLen = 30.0f;  // legend sample line
+        const float swatchGap = 8.0f;  // sample line to its label
 
         const auto legend = whp::legendFor(relationships);
+
+        // Pass 1: how big is the content?
+        float contentW = 0.0f;
+        float contentH = 0.0f;
+        for (const auto& line : lines) {
+            const ImVec2 size = ImGui::CalcTextSize(line.c_str());
+            contentW = std::max(contentW, size.x);
+            contentH += size.y + lineGap;
+        }
         if (!legend.empty()) {
-            y += 6.0f;
+            contentH += legendGap;
             for (const auto& entry : legend) {
                 const ImVec2 size = ImGui::CalcTextSize(entry.label.c_str());
-                const float lineEnd = canvasOrigin.x + canvasSize.x - pad;
-                const float lineStart = lineEnd - 30.0f;
-                const float textX = lineStart - 8.0f - size.x;
+                contentW = std::max(contentW, swatchLen + swatchGap + size.x);
+                contentH += size.y + lineGap;
+            }
+        }
+        contentH -= lineGap;  // no gap after the last row
+
+        // The panel
+        const float panelRight = canvasOrigin.x + canvasSize.x - pad;
+        const float panelTop = canvasOrigin.y + pad;
+        const ImVec2 panelMin(panelRight - contentW - 2.0f * inner, panelTop);
+        const ImVec2 panelMax(panelRight, panelTop + contentH + 2.0f * inner);
+        drawList->AddRectFilled(panelMin, panelMax, IM_COL32(20, 22, 28, 215), 6.0f);
+        drawList->AddRect(panelMin, panelMax, IM_COL32(90, 95, 110, 255), 6.0f);
+
+        // Pass 2: the same drawing as before, inside the panel
+        const float textRight = panelRight - inner;
+        float y = panelTop + inner;
+        for (const auto& line : lines) {
+            const ImVec2 size = ImGui::CalcTextSize(line.c_str());
+            drawList->AddText(ImVec2(textRight - size.x, y), IM_COL32(180, 180, 180, 255), line.c_str());
+            y += size.y + lineGap;
+        }
+        if (!legend.empty()) {
+            y += legendGap;
+            for (const auto& entry : legend) {
+                const ImVec2 size = ImGui::CalcTextSize(entry.label.c_str());
+                const float lineStart = textRight - swatchLen;
                 const float midY = y + size.y * 0.5f;
-                drawList->AddText(ImVec2(textX, y), IM_COL32(180, 180, 180, 255), entry.label.c_str());
-                drawPatternLine(drawList, ImVec2(lineStart, midY), ImVec2(lineEnd, midY),
-                    lineColorFor(entry.style.color), 2.0f, entry.style.pattern);
-                y += size.y + 2.0f;
+                drawList->AddText(ImVec2(lineStart - swatchGap - size.x, y), IM_COL32(180, 180, 180, 255), entry.label.c_str());
+                drawPatternLine(drawList, ImVec2(lineStart, midY), ImVec2(textRight, midY), lineColorFor(entry.style.color), 2.0f, entry.style.pattern);
+                y += size.y + lineGap;
             }
         }
     }
