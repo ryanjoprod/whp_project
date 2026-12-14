@@ -279,10 +279,13 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 			if (eventPlaceBuffer_[0] == '\0')
 				copyText(eventPlaceBuffer_, sizeof(eventPlaceBuffer_), placeTitleById(eventPlaceId_));
 		}
+		applyPendingPlaceLink(PlaceEditorOwner::Event, eventPlaceId_, eventPlaceBuffer_, sizeof(eventPlaceBuffer_));
 		ImGui::SameLine(0.0f, 4.0f);
 		ImGui::BeginDisabled(eventPlaceId_.empty());
 		if (ImGui::SmallButton("Unlink")) eventPlaceId_.clear();
 		ImGui::EndDisabled();
+		ImGui::SameLine(0.0f, 4.0f);
+		if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Event, nullptr);
 		ImGui::SameLine();
 		ImGui::TextUnformatted("Linked place");
 
@@ -367,6 +370,7 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 			copyText(eventDateBuffer_, sizeof(eventDateBuffer_), picked->original);
 		}
 		renderCitationEditor(CitationEditorOwner::Event, knownSources);
+		renderPlaceEditor(PlaceEditorOwner::Event, knownSources);
 
 		ImGui::EndPopup();
 	}

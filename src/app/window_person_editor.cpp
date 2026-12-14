@@ -281,12 +281,15 @@ void Window::renderPersonEditorFactsTab() {
 	ImGui::InputText("Place", factPlaceBuffer_, sizeof(factPlaceBuffer_));  // what the source says
 	if (renderPlacePicker("##factPlace", factPlaceId_, nullptr, ImGui::CalcItemWidth() - 60.0f)) {
 		if (factPlaceBuffer_[0] == '\0')
-			strncpy_s(factPlaceBuffer_, placeTitleById(factPlaceBuffer_).c_str(), _TRUNCATE);
+			strncpy_s(factPlaceBuffer_, placeTitleById(factPlaceId_).c_str(), _TRUNCATE);
 	}
+	applyPendingPlaceLink(PlaceEditorOwner::Person, factPlaceId_, factPlaceBuffer_, sizeof(factPlaceBuffer_));
 	ImGui::SameLine(0.0f, 4.0f);
 	ImGui::BeginDisabled(factPlaceId_.empty());
 	if (ImGui::SmallButton("Unlink")) factPlaceId_.clear();
 	ImGui::EndDisabled();
+	ImGui::SameLine(0.0f, 4.0f);
+	if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Person, nullptr);
 	ImGui::SameLine();
 	ImGui::TextUnformatted("Linked place");
 
@@ -494,6 +497,7 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 		}
 
 		renderCitationEditor(CitationEditorOwner::Person, knownSources);
+		renderPlaceEditor(PlaceEditorOwner::Person, knownSources);
 		if (auto picked = renderDateEditor(DateEditorTarget::PersonFact)) {
 			factDate_ = *picked;
 			strncpy_s(factDateBuffer_, picked->original.c_str(), _TRUNCATE);

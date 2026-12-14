@@ -399,10 +399,13 @@ void Window::renderRelationshipEditorFactsTab() {
         if (relFactPlaceBuffer_[0] == '\0')
             strncpy_s(relFactPlaceBuffer_, placeTitleById(relFactPlaceId_).c_str(), _TRUNCATE);
     }
+    applyPendingPlaceLink(PlaceEditorOwner::Relationship, relFactPlaceId_, relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_));
     ImGui::SameLine(0.0f, 4.0f);
     ImGui::BeginDisabled(relFactPlaceId_.empty());
     if (ImGui::SmallButton("Unlink")) relFactPlaceId_.clear();
     ImGui::EndDisabled();
+    ImGui::SameLine(0.0f, 4.0f);
+    if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Relationship, nullptr);
     ImGui::SameLine();
     ImGui::TextUnformatted("Linked place");
 
@@ -525,6 +528,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
 
         if (personEditorForChild_) renderPersonEditor(knownSources);  // Person Editor loading
         renderCitationEditor(CitationEditorOwner::Relationship, knownSources);
+        renderPlaceEditor(PlaceEditorOwner::Relationship, knownSources);
         if (auto picked = renderDateEditor(DateEditorTarget::RelationshipFact)) {
             relFactDate_ = *picked;
             strncpy_s(relFactDateBuffer_, picked->original.c_str(), _TRUNCATE);
