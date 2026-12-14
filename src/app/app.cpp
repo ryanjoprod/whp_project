@@ -84,6 +84,7 @@ void App::openProject(const std::string& whoprojPath) {
 
 	window_.setCameraState(currentProject_->cameraOffsetX, currentProject_->cameraOffsetY, currentProject_->cameraZoom);
 	window_.setTreeLayout(currentProject_->settings.layout == "tree");
+	window_.setLastCitationId(currentProject_->settings.lastCitationId);
 
 	if (!currentRootKey_.empty()) {
 		auto rootPerson = db_->loadPerson(currentRootKey_);
@@ -110,6 +111,8 @@ void App::saveProject() {
 	currentProject_->settings.neighborhoodDepth = neighborhoodDepth_;
 	currentProject_->settings.maxVisibleNodes = maxVisibleNodes_;
 	currentProject_->settings.layout = window_.treeLayout() ? "tree" : "graph";
+	currentProject_->settings.lastCitationId = window_.lastCitationId();
+	currentProject_->settings.lastCitedSourceId = window_.lastCitedSourceId();
 
 	std::ofstream out(projectFilePath());
 	out << serializeProject(*currentProject_);
@@ -801,6 +804,10 @@ void App::run() {
 				Logger::log(LogLevel::Error, std::string("Failed to save citation: ") + e.what());
 			}
 		}
+
+		if (currentProject_ && (window_.lastCitationId() != currentProject_->settings.lastCitationId
+			|| window_.lastCitedSourceId() != currentProject_->settings.lastCitedSourceId))
+			saveProject();  // write the .whproj when the last-user citation changes
 
 		if (auto place = window_.consumePlaceSave()) {
 			try {

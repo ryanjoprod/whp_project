@@ -10,6 +10,8 @@ struct ProjectSettings {
 	int neighborhoodDepth = 2;
 	size_t maxVisibleNodes = 200;
 	std::string layout = "graph";  // graph or tree
+	std::string lastCitationId;  // offered again by Add Citation; "" = none (issue #24)
+	std::string lastCitedSourceId;  // preselected by Add Citation when the editor has no source of its own
 };
 
 struct Project {
@@ -43,7 +45,9 @@ struct Project {
 //   "settings" : {
 //     "neighborhoodDepth": 2,
 //     "maxVisibleNodes" : 200,
-//	   "layout" : "graph"
+//	   "layout" : "graph",
+//	   "lastCitationId": "C_...",
+//     "lastCitedSourceId": "S_..."
 //   }
 // }
 std::string serializeProject(const Project& project);

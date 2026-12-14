@@ -5,6 +5,7 @@
 #include "window.h"
 #include "id_generator.h"
 #include "gedcomx/citation.h"
+#include "logger.h"
 
 namespace {
 	// GEDCOM X confidence levels. Index 0 means "not set".
@@ -79,7 +80,46 @@ void Window::renderCitationRefs(CitationEditorOwner owner, std::vector<gedcomx::
 	}
 
 	ImGui::Separator();
-	if (ImGui::Button("Add Citation...")) openCitationEditor(owner, nullptr);
+
+	std::string callerSourceId;
+	switch (owner) {
+	case CitationEditorOwner::Person: {
+		if (selectedSourceIndex_ >= 0 && selectedSourceIndex_ < (int)knownSources.size())
+			callerSourceId = knownSources[selectedSourceIndex_].id;
+		break;
+	}
+	case CitationEditorOwner::Relationship: {
+		callerSourceId = relationshipSourceId_;
+		break;
+	}
+	case CitationEditorOwner::Event: {
+		callerSourceId = workingEvent_.sourceId;
+		break;
+	}
+	default:  // Place has no source
+		break;
+	}
+
+	// The newest real citation already on this editor, when it belongs to that source (issue #24)
+	const gedcomx::Citation* callerCitation = nullptr;
+	for (auto it = refs.rbegin(); it != refs.rend(); ++it) {
+		const gedcomx::Citation* c = findCitation(knownCitations_, it->citationId);
+		if (c && !gedcomx::isBare(*c) && c->sourceId == callerSourceId) {
+			callerCitation = c;
+			break;
+		}
+	}
+
+	// Fallback to last saved citation
+	if (!callerCitation) {
+		const gedcomx::Citation* last = findCitation(knownCitations_, lastCitationId_);
+		if (last && !gedcomx::isBare(*last) && (callerSourceId.empty() || last->sourceId == callerSourceId))
+			callerCitation = last;
+	}
+
+	if (ImGui::Button("Add Citation...")) {
+		openCitationEditor(owner, nullptr, callerSourceId, callerCitation);
+	}
 }
 
 // --- The editor ---
@@ -111,15 +151,20 @@ void Window::fillCitationForm(const gedcomx::Citation& c) {
 		pendingReferencesRequest_ = ReferencesRequest{ ReferencesKind::Citation, c.id };
 }
 
-void Window::openCitationEditor(CitationEditorOwner owner, const gedcomx::Citation* existing) {
+void Window::openCitationEditor(CitationEditorOwner owner, const gedcomx::Citation* existing, const std::string& callerSourceId, const gedcomx::Citation* callerCitation) {
 	citationEditorOwner_ = owner;
 	showCitationEditor_ = true;
 	citationSourceLocked_ = existing != nullptr;
 
 	if (existing) fillCitationForm(*existing);
+	else if (callerCitation) fillCitationForm(*callerCitation);  // editable; same rules as picking it in the Citation box
 	else startNewCitationForm();
 
-	pendingCitationSourceId_ = existing ? existing->sourceId : lastCitedSourceId_;
+	// An existing citation keeps its source; a new one starts on the calling editor's source,
+	// or on the last cited source when the editor has none (issue #24).
+	pendingCitationSourceId_ = existing ? existing->sourceId
+		: callerCitation ? callerCitation->sourceId
+		: !callerSourceId.empty() ? callerSourceId : lastCitedSourceId_;
 	citationSourceIndex_ = -1;
 }
 
@@ -367,6 +412,7 @@ void Window::renderCitationEditor(CitationEditorOwner owner, const std::vector<g
 				if (c.id.empty()) c.id = idgen::generateLocalId("C_");
 				refId = c.id;
 				citationSaveResults_ = c;  // App saves it right away, before the person or relationship is saved
+				lastCitationId_ = refId;  // only a real citation is offered again, not a whole-source one
 			}
 
 			auto& refs = citationTargetRefs();
