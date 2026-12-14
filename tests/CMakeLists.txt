@@ -12,6 +12,7 @@ add_executable(whp_tests
 	app/test_camera.cpp
 	app/test_camera_move.cpp
 	app/test_edge_route.cpp
+	app/test_fact_form.cpp
 	${CMAKE_SOURCE_DIR}/src/app/window_state.cpp
 	${CMAKE_SOURCE_DIR}/src/app/relationship_style.cpp
 	${CMAKE_SOURCE_DIR}/src/app/node_shape.cpp
@@ -20,6 +21,7 @@ add_executable(whp_tests
 	${CMAKE_SOURCE_DIR}/src/app/camera.cpp
 	${CMAKE_SOURCE_DIR}/src/app/camera_move.cpp
 	${CMAKE_SOURCE_DIR}/src/app/edge_route.cpp
+	${CMAKE_SOURCE_DIR}/src/app/fact_form.cpp
 	animation/test_easing.cpp
 	animation/test_tween.cpp
 	gedcomx/test_person_parser.cpp

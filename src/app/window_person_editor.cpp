@@ -2,6 +2,7 @@
 
 #include "window.h"
 #include "id_generator.h"
+#include "fact_form.h"
 
 #include "gedcomx/type_choices.h"
 
@@ -297,17 +298,15 @@ void Window::renderPersonEditorFactsTab() {
 	const bool noCustomType = isCustomType && customText.empty();
 	ImGui::BeginDisabled(noCustomType);
 	if (ImGui::Button(editingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
-		gedcomx::Fact fact = editingFactIndex_ >= 0 ? workingPerson_.facts[editingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion
+		gedcomx::Fact base = editingFactIndex_ >= 0 ? workingPerson_.facts[editingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion
 		std::string chosenType = customText;
 		if (isCustomType) {
 			const std::string builtIn = gedcomx::findBuiltIn(builtIns, customText);
 			if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
 			else rememberCustomType("person_fact", customText);  // genuinely new: save it
 		}
-		fact.type = isCustomType ? chosenType : choices.values[selectedFactTypeIndex_];
-		fact.date = factDate_;
-		fact.date.original = factPlaceBuffer_;
-		fact.place.descriptionId = factPlaceId_;
+		const std::string factType = isCustomType ? chosenType : choices.values[selectedFactTypeIndex_];
+		gedcomx::Fact fact = whp::factFromForm(base, factType, factDate_, factPlaceBuffer_, factPlaceId_);
 
 		if (editingFactIndex_ >= 0) {
 			workingPerson_.facts[editingFactIndex_] = fact;

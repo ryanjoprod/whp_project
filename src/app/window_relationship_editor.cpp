@@ -3,6 +3,8 @@
 
 #include "window.h"
 #include "id_generator.h"
+#include "fact_form.h"
+
 #include "storage/database.h"
 #include "gedcomx/parent_child.h"
 
@@ -413,17 +415,15 @@ void Window::renderRelationshipEditorFactsTab() {
     bool noCustomType = isCustomType && customText.empty();
     ImGui::BeginDisabled(noCustomType);
     if (ImGui::Button(relEditingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
-        gedcomx::Fact fact = relEditingFactIndex_ >= 0 ? workingRelationship_.facts[relEditingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion 
+        gedcomx::Fact base = relEditingFactIndex_ >= 0 ? workingRelationship_.facts[relEditingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion 
         std::string chosenType = customText;
         if (isCustomType) {
             const std::string builtIn = gedcomx::findBuiltIn(builtIns, customText);
             if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
             else rememberCustomType("relationship_fact", customText);  // genuinely new: save it
         }
-        fact.type = isCustomType ? chosenType : choices.values[relSelectedFactTypeIndex_];
-        fact.date = relFactDate_;
-        fact.place.original = relFactPlaceBuffer_;
-        fact.place.descriptionId = relFactPlaceId_;
+        const std::string factType = isCustomType ? chosenType : choices.values[relSelectedFactTypeIndex_];
+        gedcomx::Fact fact = whp::factFromForm(base, factType, relFactDate_, relFactPlaceBuffer_, relFactPlaceId_);
 
         if (relEditingFactIndex_ >= 0) {
             workingRelationship_.facts[relEditingFactIndex_] = fact;
