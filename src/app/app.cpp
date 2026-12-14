@@ -1031,6 +1031,15 @@ void App::run() {
 					}
 				}
 
+				// The couple's editor shows the couple's own children: those linked to BOTH people (issue #28).
+				// A child of only one of them belongs to another relationship and is edited from "Add / Edit Children...".
+				// Single-parent mode (one parent key is empty) keeps all of that parent's children.
+				if (!parents[0].empty() && !parents[1].empty()) {
+					std::erase_if(children, [](const Window::ExistingChild& c) {
+						return !(c.link[0] && c.link[1]);
+					});
+				}
+
 				auto orderOf = [](const Window::ExistingChild& c) {
 					int best = std::numeric_limits<int>::max();  // unset sorts last
 					for (const auto& link : c.link)
