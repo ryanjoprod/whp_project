@@ -142,6 +142,10 @@ public:
 	float cameraZoom() const { return camera_.zoom(); }
 	bool treeLayout() const { return layoutMode_ == LayoutMode::Tree; }
 	void setTreeLayout(bool tree) { layoutMode_ = tree ? LayoutMode::Tree : LayoutMode::Graph; }
+	std::string lastCitationId() const { return lastCitationId_; }
+	void setLastCitationId(const std::string& id) { lastCitationId_ = id; }
+	std::string lastCitedSourceId() const { return lastCitedSourceId_; }
+	void setLastCitedSourceId(const std::string& id) { lastCitedSourceId_ = id; }
 
 	// Error Logging
 	void renderLogWindow();
@@ -537,6 +541,7 @@ private:
 
 	std::vector<gedcomx::Citation> knownCitations_;  // pushed by App; includes bare citations
 	std::string lastCitedSourceId_;  // preselected the next time the editor opens
+	std::string lastCitationId_;  // the citation saves last; offered again by the next Add Citation (issue #24)
 	CitationEditorOwner citationEditorOwner_ = CitationEditorOwner::None;
 	bool showCitationEditor_ = false;
 	bool citationSourceLocked_ = false;  // true when editing an existing citation from the list
@@ -554,7 +559,7 @@ private:
 	void renderCitationRefs(CitationEditorOwner owner,
 		std::vector<gedcomx::SourceReference>& refs,
 		const std::vector<gedcomx::SourceDescription>& knownSources);
-	void openCitationEditor(CitationEditorOwner owner, const gedcomx::Citation* existing);
+	void openCitationEditor(CitationEditorOwner owner, const gedcomx::Citation* existing, const std::string& callerSourceId = {}, const gedcomx::Citation* callerCitation = nullptr);
 	void renderCitationEditor(CitationEditorOwner owner, const std::vector<gedcomx::SourceDescription>& knownSources);
 	void renderEditableNotes(std::vector<EditableNote>& notes);
 	static void fillEditableNotes(std::vector<EditableNote>& out, const std::vector<gedcomx::Note>& notes);
