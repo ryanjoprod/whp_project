@@ -52,6 +52,8 @@ void Window::openPlaceEditor(PlaceEditorOwner owner, const gedcomx::PlaceDescrip
 	placeEditorOwner_ = owner;
 	showPlaceEditor_ = true;
 	workingPlace_ = existing ? *existing : gedcomx::PlaceDescription{};
+	pendingPlaceLinkId_.clear();
+	pendingPlaceLinkOwner_ = PlaceEditorOwner::None;
 
 	copyText(placeTypeBuffer_, sizeof(placeTypeBuffer_), workingPlace_.type);
 	copyText(placeCodeBuffer_, sizeof(placeCodeBuffer_), workingPlace_.code);
@@ -153,6 +155,16 @@ bool Window::renderPlacePicker(const char* id, std::string& placeId, const std::
 		ImGui::EndCombo();
 	}
 	return picked;
+}
+
+void Window::applyPendingPlaceLink(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t size) {
+	if (pendingPlaceLinkOwner_ != owner || pendingPlaceLinkId_.empty()) return;
+	if (placeIndex_.find(pendingPlaceLinkId_) == placeIndex_.end()) return;  // App has not saved it yet; try next frame
+	placeId = pendingPlaceLinkId_;
+	if (buffer[0] == '\0')
+		copyText(buffer, size, placeTitleById(placeId));  // same rule as picking one
+	pendingPlaceLinkId_.clear();
+	pendingPlaceLinkOwner_ = PlaceEditorOwner::None;
 }
 
 // --- Tabs ---
@@ -303,9 +315,14 @@ void Window::renderPlaceEditor(PlaceEditorOwner owner, const std::vector<gedcomx
 			gedcomx::PlaceDescription p = preview;
 			if (!p.type.empty() && gedcomx::findBuiltIn(placeTypeBuiltIns(), p.type).empty())
 				rememberCustomType("place", p.type);  // genuinely new: save it
+			const bool isNew = p.id.empty();
 			if (p.id.empty())
 				p.id = idgen::generateLocalId("PL_");
 			placeSaveResult_ = p;
+			if (isNew && owner != PlaceEditorOwner::App && owner != PlaceEditorOwner::List) {
+				pendingPlaceLinkOwner_ = owner;  // the fact that asked for it links it as soon as the place is known
+				pendingPlaceLinkId_ = p.id;
+			}
 			showPlaceEditor_ = false;
 			ImGui::CloseCurrentPopup();
 		}

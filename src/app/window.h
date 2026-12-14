@@ -682,7 +682,7 @@ private:
 	gedcomx::DateParts dateEditorParts() const;
 
 	// --- Place List and Place Editor ---
-	enum class PlaceEditorOwner { None, App, List };
+	enum class PlaceEditorOwner { None, App, List, Person, Relationship, Event };
 
 	std::vector<gedcomx::PlaceDescription> knownPlaces_;  // pushed by App
 	gedcomx::PlaceIndex placeIndex_;  // points into knownPlaces_; rebuilt whenever that changes
@@ -701,6 +701,9 @@ private:
 	std::string selectedPlaceId_;
 
 	PlaceEditorOwner placeEditorOwner_ = PlaceEditorOwner::None;
+	PlaceEditorOwner pendingPlaceLinkOwner_ = PlaceEditorOwner::None;
+	std::string pendingPlaceLinkId_;  // a place just created from a fact; linked once App has saved it (issue #13)
+	void applyPendingPlaceLink(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t size);
 	bool showPlaceEditor_ = false;
 	gedcomx::PlaceDescription workingPlace_;  // empty id = a new place; keeps what the editor does not show
 	std::optional<gedcomx::PlaceDescription> placeSaveResult_;
