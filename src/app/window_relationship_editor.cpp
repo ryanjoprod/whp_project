@@ -131,6 +131,7 @@ void Window::renderRelationshipEditorTopStrip(const std::vector<gedcomx::SourceD
         if (selectedPersonIndex_[0] != before && selectedPersonIndex_[0] >= 0) {
             // Person 1 locks the source; Person 2 has to start over within it.
             relationshipSourceId_ = personSearchResults_[0][selectedPersonIndex_[0]].sourceId;
+            personSearchBuffer_[0][0] = '\0';
             personSearchBuffer_[1][0] = '\0';
             personSearchResults_[1].clear();
             selectedPersonIndex_[1] = -1;
@@ -160,12 +161,16 @@ void Window::renderRelationshipEditorTopStrip(const std::vector<gedcomx::SourceD
                 pendingSearchQuery_[1] = personSearchBuffer_[1];
                 selectedPersonIndex_[1] = -1;
             }
+            const int before2 = selectedPersonIndex_[1];
             if (selectedPersonIndex_[1] < 0) {
                 renderSelectableList<gedcomx::Person>(
                     personSearchResults_[1], &selectedPersonIndex_[1],
                     [](const gedcomx::Person& p) { return p.primaryFullText(); },
                     [](const gedcomx::Person& p) { return p.id; }
                 );
+            }
+            if (before2 < 0 && selectedPersonIndex_[1] >= 0) {
+                personSearchBuffer_[1][0] = '\0';
             }
         }
         ImGui::EndDisabled();
