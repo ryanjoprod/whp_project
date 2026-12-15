@@ -9,12 +9,14 @@
 
 #include "window.h"
 #include "id_generator.h"
-#include "storage/database.h"
 #include "relationship_style.h"
 #include "node_shape.h"
 #include "bus_lanes.h"
 #include "edge_route.h"
 #include "spring_style.h"
+#include "text_format.h"
+
+#include "storage/database.h"
 
 namespace {
     // Squared disatnce from point p to segment ab (all in screen space)
@@ -32,16 +34,6 @@ namespace {
         ImGui::Bullet();
         ImGui::SameLine();
         ImGui::TextWrapped("%s", text.c_str());
-    }
-
-    std::string joinNonEmpty(const std::vector<std::string>& parts, const char* separator) {
-        std::string result;
-        for (const auto& part : parts) {
-            if (part.empty()) continue;
-            if (!result.empty()) result += separator;
-            result += part;
-        }
-        return result;
     }
 
     constexpr float kTreeSpacingX = 140.0f;  // world units per person-width of the tree layout
@@ -1009,7 +1001,7 @@ void Window::renderDetailsPanel(
             ImGui::Spacing();
             ImGui::Text("Addresses:");
             for (const auto& a : person.addresses)
-                bulletWrapped(joinNonEmpty({ a.street, a.city, joinNonEmpty({ a.stateOrProvince, a.postalCode }, " "), a.country }, ", "));
+                bulletWrapped(whp::addressSummary(a));
         }
 
         if (viewMode_ == ViewMode::Aggregate) {
@@ -1193,7 +1185,7 @@ std::string Window::factSummary(const gedcomx::Fact& fact) const {
     if (!fact.place.descriptionId.empty() && placeIndex_.count(fact.place.descriptionId))
         where = placeTitleById(fact.place.descriptionId);
 
-    const std::string detail = joinNonEmpty({ fact.date.original, where, fact.value }, " - ");
+    const std::string detail = whp::joinNonEmpty({ fact.date.original, where, fact.value }, " - ");
     const std::string label = gedcomx::formatTypeUri(fact.type);
     return detail.empty() ? label : label + ": " + detail;
 }
@@ -1204,7 +1196,7 @@ std::string Window::eventSummary(const gedcomx::Event& event, const std::string&
     if (!event.place.descriptionId.empty() && placeIndex_.count(event.place.descriptionId))
         where = placeTitleById(event.place.descriptionId);
 
-    const std::string detail = joinNonEmpty({ event.date.original, where, event.description }, " - ");
+    const std::string detail = whp::joinNonEmpty({ event.date.original, where, event.description }, " - ");
     std::string text = gedcomx::formatTypeUri(event.type);
     if (!detail.empty()) text += ": " + detail;
 
@@ -1225,7 +1217,7 @@ std::string Window::eventParticipants(const gedcomx::Event& event, const std::st
         names.push_back(it != eventPersonNames_.end() ? it->second : role.personId);
     }
 
-    return joinNonEmpty(names, ", ");
+    return whp::joinNonEmpty(names, ", ");
 }
 
 void Window::renderContextMenus(const std::vector<gedcomx::Person>& people) {

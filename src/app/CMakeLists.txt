@@ -29,6 +29,7 @@ add_executable(app WIN32
 	spring_style.cpp
 	edge_route.cpp
 	fact_form.cpp
+	text_format.cpp
 )
 
 target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared imgui::imgui)

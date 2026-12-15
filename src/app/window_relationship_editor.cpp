@@ -351,7 +351,7 @@ void Window::renderRelationshipEditorFactsTab() {
     for (int i = 0; i < (int)workingRelationship_.facts.size(); ++i) {
         ImGui::PushID(i);
         const auto& fact = workingRelationship_.facts[i];
-        ImGui::BulletText("%s: %s %s", gedcomx::formatTypeUri(fact.type).c_str(), fact.date.original.c_str(), fact.place.original.c_str());
+        ImGui::BulletText("%s", factSummary(fact).c_str());
         ImGui::SameLine();
         if (ImGui::SmallButton("Edit")) {
             relEditingFactIndex_ = i;

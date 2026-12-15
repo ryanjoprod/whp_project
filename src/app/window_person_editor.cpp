@@ -3,6 +3,7 @@
 #include "window.h"
 #include "id_generator.h"
 #include "fact_form.h"
+#include "text_format.h"
 
 #include "gedcomx/type_choices.h"
 
@@ -234,8 +235,7 @@ void Window::renderPersonEditorFactsTab() {
 	for (int i = 0; i < (int)workingPerson_.facts.size(); ++i) {
 		ImGui::PushID(i);
 		const auto& fact = workingPerson_.facts[i];
-		ImGui::BulletText("%s: %s %s", gedcomx::formatTypeUri(fact.type).c_str(),
-			fact.date.original.c_str(), fact.place.original.c_str());
+		ImGui::BulletText("%s", factSummary(fact).c_str());
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingFactIndex_ = i;
@@ -394,7 +394,7 @@ void Window::renderPersonEditorAddressesTab() {
 	for (int i = 0; i < (int)workingPerson_.addresses.size(); ++i) {
 		ImGui::PushID(i);
 		const auto& addr = workingPerson_.addresses[i];
-		ImGui::BulletText("%s, %s, %s %s", addr.city.c_str(), addr.stateOrProvince.c_str(), addr.country.c_str(), addr.postalCode.c_str());
+		ImGui::BulletText("%s", whp::addressSummary(addr).c_str());
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingAddressIndex_ = i;
