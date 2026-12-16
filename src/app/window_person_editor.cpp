@@ -45,11 +45,17 @@ void Window::resetFactForm() {
 	selectedFactTypeIndex_ = 0;
 }
 
+void Window::resetNameForm() {
+	editingNameIndex_ = -1;
+	nameGivenBuffer_[0] = nameSurnameBuffer_[0] = '\0';
+}
+
 void Window::requestNewPersonEditor() {
 	personEditorForChild_ = false;
 	workingPerson_ = gedcomx::Person{};
 	editingExistingPerson_ = false;
 	editNames_.clear();
+	resetNameForm();
 
 	primaryGivenBuffer_[0] = primarySurnameBuffer_[0] = primaryTitleBuffer_[0] = primaryNicknameBuffer_[0] = primaryCallNameBuffer_[0] = '\0';
 	genderIndex_ = 2;
@@ -78,6 +84,7 @@ void Window::requestEditPersonEditor(const gedcomx::Person& person) {
 
 	primaryGivenBuffer_[0] = primarySurnameBuffer_[0] = primaryTitleBuffer_[0] = primaryNicknameBuffer_[0] = primaryCallNameBuffer_[0] = '\0';
 	editNames_.clear();
+	resetNameForm();
 
 	if (!person.names.empty()) {
 		const auto& primary = person.names[0];
@@ -209,20 +216,46 @@ void Window::renderPersonEditorTopStrip(const std::vector<gedcomx::SourceDescrip
 void Window::renderPersonEditorNamesTab() {
 	for (int i = 0; i < (int)editNames_.size(); ++i) {
 		ImGui::PushID(i);
-		ImGui::InputText("Given", editNames_[i].given, sizeof(editNames_[i].given));
-		ImGui::InputText("Surname", editNames_[i].surname, sizeof(editNames_[i].surname));
+		const auto& name = editNames_[i];
+		ImGui::BulletText("%s", whp::joinNonEmpty({ name.given, name.surname }, " ").c_str());
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Edit")) {
+			editingNameIndex_ = i;
+			strncpy_s(nameGivenBuffer_, name.given, _TRUNCATE);
+			strncpy_s(nameSurnameBuffer_, name.surname, _TRUNCATE);
+		}
 		ImGui::SameLine();
 		bool removed = false;
-		if (ImGui::Button("Remove")) {
+		if (ImGui::SmallButton("Remove")) {
 			editNames_.erase(editNames_.begin() + i);
+			if (editingNameIndex_ == i) resetNameForm();
+			else if (editingNameIndex_ > i) --editingNameIndex_;
 			removed = true;
 		}
 		ImGui::PopID();
 		if (removed) break;
 	}
 
-	if (ImGui::Button("+ Add Name")) {
-		editNames_.push_back({});
+	ImGui::Separator();
+	ImGui::Text(editingNameIndex_ >= 0 ? "Edit Name" : "Add Name");
+	ImGui::InputText("Given", nameGivenBuffer_, sizeof(nameGivenBuffer_));
+	ImGui::InputText("Surname", nameSurnameBuffer_, sizeof(nameSurnameBuffer_));
+
+	const bool empty = nameGivenBuffer_[0] == '\0' && nameSurnameBuffer_[0] == '\0';
+	ImGui::BeginDisabled(empty);
+	if (ImGui::Button(editingNameIndex_ >= 0 ? "Update Name" : "Add Name")) {
+		EditableNameEntry entry;
+		strncpy_s(entry.given, nameGivenBuffer_, _TRUNCATE);
+		strncpy_s(entry.surname, nameSurnameBuffer_, _TRUNCATE);
+		if (editingNameIndex_ >= 0) editNames_[editingNameIndex_] = entry;
+		else editNames_.push_back(entry);
+		resetNameForm();
+	}
+	ImGui::EndDisabled();
+
+	if (editingNameIndex_ >= 0) {
+		ImGui::SameLine();
+		if (ImGui::Button("Cancel Edit")) resetNameForm();
 	}
 }
 

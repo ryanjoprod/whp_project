@@ -503,6 +503,9 @@ private:
 	bool editingExistingPerson_ = false;
 	gedcomx::Person workingPerson_;
 	std::vector<EditableNameEntry> editNames_;
+	int editingNameIndex_ = -1;
+	char nameGivenBuffer_[128] = "";
+	char nameSurnameBuffer_[128] = "";
 	
 	char primaryGivenBuffer_[128] = "";
 	char primarySurnameBuffer_[128] = "";
@@ -532,6 +535,7 @@ private:
 	std::string factSummary(const gedcomx::Fact& fact) const;  // "Birth: 22 February 1732 - Paris, France"
 
 	void resetFactForm();
+	void resetNameForm();
 	bool renderPlacePicker(const char* id, std::string& placeId, const std::unordered_set<std::string>* excluded, float width);
 
 	int selectedSourceIndex_ = -1;
