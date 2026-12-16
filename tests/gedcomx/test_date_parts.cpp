@@ -8,6 +8,12 @@ namespace {
 		p.start = { y, m, d };
 		return p;
 	}
+
+	gedcomx::DateParts hebrew(int y, int m = 0, int d = 0) {
+		gedcomx::DateParts p = regular(y, m, d);
+		p.calendar = "Hebrew";
+		return p;
+	}
 }
 
 TEST_CASE("Julian Day Number match know values") {
@@ -187,4 +193,75 @@ TEST_CASE("A date from another program readsd as its kind, or as text when it is
 	CHECK(gedcomx::fromDate(wordsOnly).kind == gedcomx::DateKind::TextOnly);
 
 	CHECK(gedcomx::fromDate(gedcomx::Date()).kind == gedcomx::DateKind::Regular);  // an empty date
+}
+
+TEST_CASE("A full Hebrew date ends in AM and has no calendar label") {
+	const std::string full = "10 May 5625 AM";
+	const std::string monthYear = "May 5625 AM";
+	CHECK(gedcomx::displayText(hebrew(5625, 5, 10)) == full);
+	CHECK(gedcomx::displayText(hebrew(5625, 5)) == monthYear);
+}
+
+TEST_CASE("A bare Hebrew year starts with AM and keeps the label") {
+	const std::string expected = "AM 5625 (Hebrew)";
+	CHECK(gedcomx::displayText(hebrew(5625)) == expected);
+}
+
+TEST_CASE("Quality and kinds work around the Hebrew text") {
+	gedcomx::DateParts p = hebrew(5625, 5, 10);
+	p.quality = "estimated";
+	const std::string estimated = "estimated 10 May 5625 AM";
+	CHECK(gedcomx::displayText(p) == estimated);
+
+	p = hebrew(5625, 5, 10);
+	p.kind = gedcomx::DateKind::About;
+	const std::string about = "about 10 May 5625 AM";
+	CHECK(gedcomx::displayText(p) == about);
+}
+
+TEST_CASE("A Hebrew range or span is labelled only when a part is a bare year") {
+	gedcomx::DateParts p = hebrew(5625, 5, 10);
+	p.kind = gedcomx::DateKind::Range;
+	p.stop = { 5625, 6, 2 };
+	const std::string full = "between 10 May 5625 AM and 2 June 5625 AM";
+	CHECK(gedcomx::displayText(p) == full);
+
+	p.kind = gedcomx::DateKind::Span;
+	const std::string span = "from 10 May 5625 AM to 2 June 5625 AM";
+	CHECK(gedcomx::displayText(p) == span);
+
+	p.start = { 5625, 0, 0 };
+	p.stop = { 5630, 0, 0 };
+	const std::string bare = "from AM 5625 to AM 5630 (Hebrew)";
+	CHECK(gedcomx::displayText(p) == bare);
+
+	p.start = { 5625, 5, 10 };  // a full start with a bare end still gets the label
+	const std::string mixed = "from 10 May 5625 AM to AM 5630 (Hebrew)";
+	CHECK(gedcomx::displayText(p) == mixed);
+}
+
+TEST_CASE("Other calendars keep their label and plain text") {
+	gedcomx::DateParts p = regular(1582, 10, 5);
+	p.calendar = "Julian";
+	const std::string julian = "5 October 1582 (Julian)";
+	CHECK(gedcomx::displayText(p) == julian);
+
+	p.calendar = "Persian";
+	const std::string persian = "5 October 1582 (Persian)";
+	CHECK(gedcomx::displayText(p) == persian);
+}
+
+TEST_CASE("A Hebrew date keeps its calendar and formal form through toDate and fromDate") {
+	const auto d = gedcomx::toDate(hebrew(5625, 5, 10));
+	CHECK(d.original == "10 May 5625 AM");
+	CHECK(d.formal == "+5625-05-10");
+	CHECK(d.calendar == "Hebrew");
+	CHECK_FALSE(d.sortValue.has_value());
+
+	const auto back = gedcomx::fromDate(d);
+	CHECK(back.calendar == "Hebrew");
+	CHECK(back.kind == gedcomx::DateKind::Regular);
+	CHECK(back.start.year == 5625);
+	CHECK(back.start.month == 5);
+	CHECK(back.start.day == 10);
 }

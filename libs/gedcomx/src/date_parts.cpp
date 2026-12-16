@@ -13,9 +13,15 @@ namespace gedcomx {
 		bool isGregorian(const std::string& calendar) {
 			return calendar.empty() || calendar == "Gregorian";
 		}
+
 		bool isJulian(const std::string& calendar) {
 			return calendar == "Julian";
 		}
+
+		bool isHebrew(const std::string& calendar) {
+			return calendar == "Hebrew";
+		}
+
 		bool isEmptySimple(const SimpleDate& d) {
 			return d.year == 0 && d.month == 0 && d.day == 0;
 		}
@@ -54,8 +60,11 @@ namespace gedcomx {
 			return s;
 		}
 
-		std::string textOne(const SimpleDate& d) {
+		std::string textOne(const SimpleDate& d, const std::string& calendar) {
+			const bool hebrew = isHebrew(calendar) && d.year > 0;
+			const bool yearOnly = d.month == 0 && d.day == 0;
 			std::string s;
+			if (hebrew && yearOnly) s += "AM ";
 			if (d.day != 0) s += std::to_string(d.day) + " ";
 			if (d.month != 0) {
 				s += (d.month >= 1 && d.month <= 12)
@@ -64,6 +73,7 @@ namespace gedcomx {
 				s += " ";
 			}
 			s += std::to_string(std::abs(d.year));
+			if (hebrew && !yearOnly) s += " AM";
 			if (d.year < 0)
 				s += " BC";
 			return s;
@@ -190,7 +200,7 @@ namespace gedcomx {
 		if (isJulian(calendar)) jdn -= 32083;
 		else jdn += -yy / 100 + yy / 400 - 32045;
 
-		return jdn; 
+		return jdn;
 	}
 
 	std::string displayText(const DateParts& parts) {
@@ -202,15 +212,21 @@ namespace gedcomx {
 		else if (parts.quality == "calculated") s = "calculated ";
 
 		switch (parts.kind) {
-		case DateKind::Before: s += "before " + textOne(parts.start); break;
-		case DateKind::After: s += "after " + textOne(parts.start); break;
-		case DateKind::About: s += "about " + textOne(parts.start); break;
-		case DateKind::Range: s += "between " + textOne(parts.start) + " and " + textOne(parts.stop); break;
-		case DateKind::Span: s += "from " + textOne(parts.start) + " to " + textOne(parts.stop); break;
-		default: s += textOne(parts.start); break;
+		case DateKind::Before: s += "before " + textOne(parts.start, parts.calendar); break;
+		case DateKind::After: s += "after " + textOne(parts.start, parts.calendar); break;
+		case DateKind::About: s += "about " + textOne(parts.start, parts.calendar); break;
+		case DateKind::Range: s += "between " + textOne(parts.start, parts.calendar) + " and " + textOne(parts.stop, parts.calendar); break;
+		case DateKind::Span: s += "from " + textOne(parts.start, parts.calendar) + " to " + textOne(parts.stop, parts.calendar); break;
+		default: s += textOne(parts.start, parts.calendar); break;
 		}
 
-		if (!isGregorian(parts.calendar)) s += " (" + parts.calendar + ")";
+		const auto yearOnly = [](const SimpleDate& d) { return d.month == 0 && d.day == 0; };
+		const bool isRange = parts.kind == DateKind::Range || parts.kind == DateKind::Span;
+		const bool bareYear = yearOnly(parts.start) || (isRange && yearOnly(parts.stop));
+		
+		// AM already says "Hebrew" on a full date; a bare year keeps the label
+		if (!isGregorian(parts.calendar) && !(isHebrew(parts.calendar) && !bareYear))
+			s += " (" + parts.calendar + ")";
 		return s;
 	}
 
