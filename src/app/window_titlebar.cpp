@@ -63,7 +63,7 @@ void Window::renderTitleBarAndMenu(const std::vector<gedcomx::SourceDescription>
             }
             ImGui::EndDisabled();
             ImGui::Separator();
-            ImGui::MenuItem("Layers");
+            // ImGui::MenuItem("Layers");
             if (ImGui::MenuItem("Log")) {
                 toggleLogWindow();
             }
