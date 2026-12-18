@@ -5,7 +5,6 @@
 #include "window.h"
 #include "id_generator.h"
 #include "gedcomx/citation.h"
-#include "logger.h"
 
 namespace {
 	// GEDCOM X confidence levels. Index 0 means "not set".

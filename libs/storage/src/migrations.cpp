@@ -34,7 +34,7 @@ namespace storage {
 			sql("CREATE INDEX idx_people_group_members_person_id ON people_group_members(person_id);");
 		} });
 
-		// v11: relationship atributes
+		// v11: relationship attributes
 		plan.steps.push_back({ 11, false, [](const SqlRunner& sql) {
 			sql(R"(CREATE TABLE relationship_attributes (
 				row_key TEXT PRIMARY KEY,
