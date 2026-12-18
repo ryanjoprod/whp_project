@@ -4,6 +4,7 @@
 #include "id_generator.h"
 #include "fact_form.h"
 #include "text_format.h"
+#include "name_form.h"
 
 #include "gedcomx/type_choices.h"
 
@@ -48,6 +49,7 @@ void Window::resetFactForm() {
 void Window::resetNameForm() {
 	editingNameIndex_ = -1;
 	nameGivenBuffer_[0] = nameSurnameBuffer_[0] = '\0';
+	nameTitleBuffer_[0] = nameNicknameBuffer_[0] = nameCallNameBuffer_[0] = '\0';
 }
 
 void Window::requestNewPersonEditor() {
@@ -86,31 +88,22 @@ void Window::requestEditPersonEditor(const gedcomx::Person& person) {
 	resetNameForm();
 
 	if (!person.names.empty()) {
-		const auto& primary = person.names[0];
-		strncpy_s(primaryTitleBuffer_, primary.title.c_str(), sizeof(primaryTitleBuffer_) - 1);
-		strncpy_s(primaryNicknameBuffer_, primary.nickName.c_str(), sizeof(primaryNicknameBuffer_) - 1);
-		strncpy_s(primaryCallNameBuffer_, primary.callName.c_str(), sizeof(primaryCallNameBuffer_) - 1);
+		const whp::NameValues v = whp::nameValuesOf(person.names[0]);
+		strncpy_s(primaryGivenBuffer_, v.given.c_str(), _TRUNCATE);
+		strncpy_s(primarySurnameBuffer_, v.surname.c_str(), _TRUNCATE);
+		strncpy_s(primaryTitleBuffer_, v.title.c_str(), _TRUNCATE);
+		strncpy_s(primaryNicknameBuffer_, v.nickName.c_str(), _TRUNCATE);
+		strncpy_s(primaryCallNameBuffer_, v.callName.c_str(), _TRUNCATE);
 
-		if (!primary.nameForms.empty()) {
-			for (const auto& part : primary.nameForms[0].parts) {
-				if (part.type == "http://gedcomx.org/Given")
-					strncpy_s(primaryGivenBuffer_, part.value.c_str(), sizeof(primaryGivenBuffer_) - 1);
-				else if (part.type == "http://gedcomx.org/Surname")
-					strncpy_s(primarySurnameBuffer_, part.value.c_str(), sizeof(primarySurnameBuffer_) - 1);
-			}
-		}
-
-		// Anything past the primary name is an alternate - Names tab only.
 		for (size_t i = 1; i < person.names.size(); ++i) {
+			const whp::NameValues av = whp::nameValuesOf(person.names[i]);
 			EditableNameEntry entry;
-			if (!person.names[i].nameForms.empty()) {
-				for (const auto& part : person.names[i].nameForms[0].parts) {
-					if (part.type == "http://gedcomx.org/Given")
-						strncpy_s(entry.given, part.value.c_str(), sizeof(entry.given) - 1);
-					else if (part.type == "http://gedcomx.org/Surname")
-						strncpy_s(entry.surname, part.value.c_str(), sizeof(entry.surname) - 1);
-				}
-			}
+			entry.base = person.names[i];
+			strncpy_s(entry.given, av.given.c_str(), _TRUNCATE);
+			strncpy_s(entry.surname, av.surname.c_str(), _TRUNCATE);
+			strncpy_s(entry.title, av.title.c_str(), _TRUNCATE);
+			strncpy_s(entry.nickName, av.nickName.c_str(), _TRUNCATE);
+			strncpy_s(entry.callName, av.callName.c_str(), _TRUNCATE);
 			editNames_.push_back(entry);
 		}
 	}
@@ -215,12 +208,21 @@ void Window::renderPersonEditorNamesTab() {
 	for (int i = 0; i < (int)editNames_.size(); ++i) {
 		ImGui::PushID(i);
 		const auto& name = editNames_[i];
-		ImGui::BulletText("%s", whp::joinNonEmpty({ name.given, name.surname }, " ").c_str());
+		// ImGui::BulletText("%s", whp::joinNonEmpty({ name.given, name.surname }, " ").c_str());
+		std::string label = whp::joinNonEmpty({ name.given, name.surname }, " ");
+		if (label.empty() && !name.base.nameForms.empty())
+			label = name.base.nameForms[0].fullText;
+		if (label.empty())
+			label = whp::joinNonEmpty({ name.title, name.nickName, name.callName }, " ");
+		ImGui::BulletText("%s", label.c_str());
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingNameIndex_ = i;
 			strncpy_s(nameGivenBuffer_, name.given, _TRUNCATE);
 			strncpy_s(nameSurnameBuffer_, name.surname, _TRUNCATE);
+			strncpy_s(nameTitleBuffer_, name.title, _TRUNCATE);
+			strncpy_s(nameNicknameBuffer_, name.nickName, _TRUNCATE);
+			strncpy_s(nameCallNameBuffer_, name.callName, _TRUNCATE);
 		}
 		ImGui::SameLine();
 		bool removed = false;
@@ -238,13 +240,20 @@ void Window::renderPersonEditorNamesTab() {
 	ImGui::Text(editingNameIndex_ >= 0 ? "Edit Name" : "Add Name");
 	ImGui::InputText("Given", nameGivenBuffer_, sizeof(nameGivenBuffer_));
 	ImGui::InputText("Surname", nameSurnameBuffer_, sizeof(nameSurnameBuffer_));
+	ImGui::InputText("Title", nameTitleBuffer_, sizeof(nameTitleBuffer_));
+	ImGui::InputText("Nickname", nameNicknameBuffer_, sizeof(nameNicknameBuffer_));
+	ImGui::InputText("Call Name", nameCallNameBuffer_, sizeof(nameCallNameBuffer_));
 
-	const bool empty = nameGivenBuffer_[0] == '\0' && nameSurnameBuffer_[0] == '\0';
+	const bool empty = nameGivenBuffer_[0] == '\0' && nameSurnameBuffer_[0] == '\0' && nameTitleBuffer_[0] == '\0' && nameNicknameBuffer_[0] == '\0' && nameCallNameBuffer_[0] == '\0';
 	ImGui::BeginDisabled(empty);
 	if (ImGui::Button(editingNameIndex_ >= 0 ? "Update Name" : "Add Name")) {
 		EditableNameEntry entry;
+		if (editingNameIndex_ >= 0) entry = editNames_[editingNameIndex_];  // keeps the base and the fields the form does not show
 		strncpy_s(entry.given, nameGivenBuffer_, _TRUNCATE);
 		strncpy_s(entry.surname, nameSurnameBuffer_, _TRUNCATE);
+		strncpy_s(entry.title, nameTitleBuffer_, _TRUNCATE);
+		strncpy_s(entry.nickName, nameNicknameBuffer_, _TRUNCATE);
+		strncpy_s(entry.callName, nameCallNameBuffer_, _TRUNCATE);
 		if (editingNameIndex_ >= 0) editNames_[editingNameIndex_] = entry;
 		else editNames_.push_back(entry);
 		resetNameForm();
@@ -555,29 +564,12 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 
 			result.names.clear();
 
-			gedcomx::Name primary;
-			primary.title = primaryTitleBuffer_;
-			primary.nickName = primaryNicknameBuffer_;
-			primary.callName = primaryCallNameBuffer_;
+			const gedcomx::Name primaryBase = workingPerson_.names.empty() ? gedcomx::Name{} : workingPerson_.names[0];
+			result.names.push_back(whp::nameFromForm(primaryBase, { primaryGivenBuffer_, primarySurnameBuffer_, primaryTitleBuffer_, primaryNicknameBuffer_, primaryCallNameBuffer_ }));
 
-			gedcomx::NameForm primaryForm;
-			std::string given = primaryGivenBuffer_, surname = primarySurnameBuffer_;
-			primaryForm.fullText = given + (given.empty() || surname.empty() ? "" : " ") + surname;
-			if (!given.empty()) primaryForm.parts.push_back({ given, "http://gedcomx.org/Given" });
-			if (!surname.empty()) primaryForm.parts.push_back({ surname, "http://gedcomx.org/Surname" });
-			primary.nameForms.push_back(primaryForm);
-			result.names.push_back(primary);
-
-			for (auto& n : editNames_) {
-				if (n.given[0] == '\0' && n.surname[0] == '\0') continue;
-				gedcomx::NameForm form;
-				std::string g = n.given, s = n.surname;
-				form.fullText = g + (g.empty() || s.empty() ? "" : " ") + s;
-				if (!g.empty()) form.parts.push_back({ g, "http://gedcomx.org/Given" });
-				if (!s.empty()) form.parts.push_back({ s, "http://gedcomx.org/Surname" });
-				gedcomx::Name name;
-				name.nameForms.push_back(form);
-				result.names.push_back(name);
+			for (const auto& n : editNames_) {
+				gedcomx::Name name = whp::nameFromForm(n.base, { n.given, n.surname, n.title, n.nickName, n.callName });
+				if (!whp::nameIsEmpty(name)) result.names.push_back(name);
 			}
 
 			if (personEditorForChild_) {

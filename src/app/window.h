@@ -371,8 +371,12 @@ private:
 	bool editMenuItem(const char* label, bool enabled = true, const char* verb = "edit");
 
 	struct EditableNameEntry {
+		gedcomx::Name base;  // the loaded name; what the form does not show survives (issue #43)
 		char given[128] = "";
 		char surname[128] = "";
+		char title[128] = "";
+		char nickName[128] = "";
+		char callName[128] = "";
 	};
 
 	struct AttributesForm {
@@ -516,6 +520,9 @@ private:
 	int editingNameIndex_ = -1;
 	char nameGivenBuffer_[128] = "";
 	char nameSurnameBuffer_[128] = "";
+	char nameTitleBuffer_[128] = "";
+	char nameNicknameBuffer_[128] = "";
+	char nameCallNameBuffer_[128] = "";
 	
 	char primaryGivenBuffer_[128] = "";
 	char primarySurnameBuffer_[128] = "";

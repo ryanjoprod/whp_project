@@ -15,6 +15,7 @@ add_executable(whp_tests
 	app/test_fact_form.cpp
 	app/test_text_format.cpp
 	app/test_child_list.cpp
+	app/test_name_form.cpp
 	${CMAKE_SOURCE_DIR}/src/app/window_state.cpp
 	${CMAKE_SOURCE_DIR}/src/app/relationship_style.cpp
 	${CMAKE_SOURCE_DIR}/src/app/node_shape.cpp
@@ -26,6 +27,7 @@ add_executable(whp_tests
 	${CMAKE_SOURCE_DIR}/src/app/fact_form.cpp
 	${CMAKE_SOURCE_DIR}/src/app/text_format.cpp
 	${CMAKE_SOURCE_DIR}/src/app/child_list.cpp
+	${CMAKE_SOURCE_DIR}/src/app/name_form.cpp
 	animation/test_easing.cpp
 	animation/test_tween.cpp
 	gedcomx/test_person_parser.cpp
