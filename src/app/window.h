@@ -538,6 +538,7 @@ private:
 	int selectedFactTypeIndex_ = 0;
 	char factDateBuffer_[128] = "";
 	char factPlaceBuffer_[128] = "";
+	char factValueBuffer_[1024] = "";
 	int editingFactIndex_ = -1;  // -1 = adding; >=0 = editing that index
 	gedcomx::Date factDate_;  // the structure date; the buffer is just what the text box show
 	std::string factPlaceId_;  // the linked place ("" = none); factPlaceBuffer_ stays what the source says
@@ -599,6 +600,7 @@ private:
 	char relFactTypeCustomBuffer_[256] = "";
 	char relFactDateBuffer_[128] = "";
 	char relFactPlaceBuffer_[128] = "";
+	char relFactValueBuffer_[1024] = "";
 	gedcomx::Date relFactDate_;  // the structured date; the buffer is just what the text box shows
 	std::string relFactPlaceId_;  // the linked place ("" = none)
 	void resetRelFactForm();

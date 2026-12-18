@@ -80,7 +80,7 @@ namespace {
 void Window::resetRelFactForm() {
     relEditingFactIndex_ = -1;
     relSelectedFactTypeIndex_ = 0;
-    relFactTypeCustomBuffer_[0] = relFactDateBuffer_[0] = relFactPlaceBuffer_[0] = '\0';
+    relFactTypeCustomBuffer_[0] = relFactDateBuffer_[0] = relFactPlaceBuffer_[0] = relFactValueBuffer_[0] = '\0';
     relFactDate_ = gedcomx::Date{};
     relFactPlaceId_.clear();
 }
@@ -360,6 +360,7 @@ void Window::renderRelationshipEditorFactsTab() {
             strncpy_s(relFactTypeCustomBuffer_, fact.type.c_str(), sizeof(relFactTypeCustomBuffer_) - 1);
             strncpy_s(relFactDateBuffer_, fact.date.original.c_str(), sizeof(relFactDateBuffer_) - 1);
             strncpy_s(relFactPlaceBuffer_, fact.place.original.c_str(), sizeof(relFactPlaceBuffer_) - 1);
+            strncpy_s(relFactValueBuffer_, fact.value.c_str(), _TRUNCATE);
             relFactDate_ = fact.date;  // the whole date: formal form, calendar, quality and sort value
             relFactPlaceId_ = fact.place.descriptionId;
         }
@@ -410,6 +411,7 @@ void Window::renderRelationshipEditorFactsTab() {
     if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Relationship, nullptr);
     ImGui::SameLine();
     ImGui::TextUnformatted("Linked place");
+    ImGui::InputText("Value", relFactValueBuffer_, sizeof(relFactValueBuffer_));
 
     const std::string customText = gedcomx::trimType(relFactTypeCustomBuffer_);
     bool noCustomType = isCustomType && customText.empty();
@@ -423,7 +425,7 @@ void Window::renderRelationshipEditorFactsTab() {
             else rememberCustomType("relationship_fact", customText);  // genuinely new: save it
         }
         const std::string factType = isCustomType ? chosenType : choices.values[relSelectedFactTypeIndex_];
-        gedcomx::Fact fact = whp::factFromForm(base, factType, relFactDate_, relFactPlaceBuffer_, relFactPlaceId_);
+        gedcomx::Fact fact = whp::factFromForm(base, factType, relFactDate_, relFactPlaceBuffer_, relFactPlaceId_, relFactValueBuffer_);
 
         if (relEditingFactIndex_ >= 0) {
             workingRelationship_.facts[relEditingFactIndex_] = fact;

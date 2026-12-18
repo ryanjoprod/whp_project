@@ -39,7 +39,7 @@ void Window::rememberCustomType(const std::string& category, const std::string& 
 
 void Window::resetFactForm() {
 	editingFactIndex_ = -1;
-	factDateBuffer_[0] = factPlaceBuffer_[0] = factTypeCustomBuffer_[0] = '\0';
+	factDateBuffer_[0] = factPlaceBuffer_[0] = factTypeCustomBuffer_[0] = factValueBuffer_[0] = '\0';
 	factDate_ = gedcomx::Date();
 	factPlaceId_.clear();
 	selectedFactTypeIndex_ = 0;
@@ -274,6 +274,7 @@ void Window::renderPersonEditorFactsTab() {
 			strncpy_s(factTypeCustomBuffer_, fact.type.c_str(), sizeof(factTypeCustomBuffer_) - 1);
 			strncpy_s(factDateBuffer_, fact.date.original.c_str(), sizeof(factDateBuffer_) - 1);
 			strncpy_s(factPlaceBuffer_, fact.place.original.c_str(), sizeof(factPlaceBuffer_) - 1);
+			strncpy_s(factValueBuffer_, fact.value.c_str(), _TRUNCATE);
 			factDate_ = fact.date;  // the whole date: formal form, calendar, quality and sort value
 			factPlaceId_ = fact.place.descriptionId;
 		}
@@ -324,6 +325,7 @@ void Window::renderPersonEditorFactsTab() {
 	if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Person, nullptr);
 	ImGui::SameLine();
 	ImGui::TextUnformatted("Linked place");
+	ImGui::InputText("Value", factValueBuffer_, sizeof(factValueBuffer_));
 
 	const std::string customText = gedcomx::trimType(factTypeCustomBuffer_);
 	const bool noCustomType = isCustomType && customText.empty();
@@ -337,7 +339,7 @@ void Window::renderPersonEditorFactsTab() {
 			else rememberCustomType("person_fact", customText);  // genuinely new: save it
 		}
 		const std::string factType = isCustomType ? chosenType : choices.values[selectedFactTypeIndex_];
-		gedcomx::Fact fact = whp::factFromForm(base, factType, factDate_, factPlaceBuffer_, factPlaceId_);
+		gedcomx::Fact fact = whp::factFromForm(base, factType, factDate_, factPlaceBuffer_, factPlaceId_, factValueBuffer_);
 
 		if (editingFactIndex_ >= 0) {
 			workingPerson_.facts[editingFactIndex_] = fact;
