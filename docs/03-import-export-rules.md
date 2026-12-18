@@ -56,7 +56,7 @@ Then `refreshKnownCitations()` and `knownSources_ = db_->loadAllSourceDescriptio
 
 - Date: `calendar`, `quality`, `sortValue` (on reading, a missing `sortValue` is computed from `formal`).
 - Event: `description`.
-- Source, citation, person: `attributes`.
+- Source, citation, person, relationship: `attributes` (a WHP extension; written only when there are any).
 - Source `citations` array: element 0 mirrors the legacy `sources.citation` text.
 - Place: `code`; `names[].date`; `urls[] {url, description, type}`; `jurisdictions[] {resource, date}`.
   - The standard `jurisdiction` member always holds the FIRST parent, so other programs still read the hierarchy. The richer `jurisdictions` list is written only when there is more than one parent or any has a date.

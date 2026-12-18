@@ -446,11 +446,14 @@ void Window::renderRelationshipEditorCitationsTab(const std::vector<gedcomx::Sou
     renderCitationRefs(CitationEditorOwner::Relationship, workingRelationship_.conclusion.sources, knownSources);
 }
 
-void Window::renderRelationshipEditorAttributesTab() {}
+void Window::renderRelationshipEditorAttributesTab() {
+    renderAttributesList(workingRelationship_.attributes, relAttrForm_);
+}
 
 void Window::requestNewRelationshipEditor(const gedcomx::Person* person1) {
     workingRelationship_ = gedcomx::Relationship{};
     resetRelFactForm();
+    relAttrForm_.reset();
 
     for (int i = 0; i < 2; ++i) {
         personSearchBuffer_[i][0] = '\0';
@@ -487,6 +490,7 @@ void Window::requestEditRelationshipEditor(const gedcomx::Relationship& rel, con
     }
     
     resetRelFactForm();
+    relAttrForm_.reset();
 
     showNewRelationshipModal_ = true;
 

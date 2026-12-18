@@ -254,6 +254,14 @@ namespace storage {
 			FOREIGN KEY (relationship_fact_id) REFERENCES relationship_facts(row_key) ON DELETE CASCADE
 		);
 
+		CREATE TABLE IF NOT EXISTS relationship_attributes (
+			row_key TEXT PRIMARY KEY,
+			relationship_id TEXT NOT NULL,
+			type TEXT,
+			value TEXT,
+			FOREIGN KEY (relationship_id) REFERENCES relationships(row_key) ON DELETE CASCADE
+		);
+
 		CREATE TABLE IF NOT EXISTS agents (
 			id TEXT PRIMARY KEY
 		);
@@ -528,6 +536,7 @@ namespace storage {
 		CREATE INDEX IF NOT EXISTS idx_relationship_fact_notes_relationship_fact_id ON relationship_fact_notes(relationship_fact_id);
 		CREATE INDEX IF NOT EXISTS idx_relationship_facts_relationship_id ON relationship_facts(relationship_id);
 		CREATE INDEX IF NOT EXISTS idx_relationship_notes_relationship_id ON relationship_notes(relationship_id);
+		CREATE INDEX IF NOT EXISTS idx_relationship_attributes_relationship_id ON relationship_attributes(relationship_id);
 		CREATE INDEX IF NOT EXISTS idx_relationships_person2_id ON relationships(person2_id);
 		CREATE INDEX IF NOT EXISTS idx_relationships_person1_id ON relationships(person1_id);
 		CREATE INDEX IF NOT EXISTS idx_relationships_source_id ON relationships(source_id);

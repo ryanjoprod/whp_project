@@ -310,6 +310,7 @@ namespace storage {
 			}
 
 			saveNotesFor("relationship_notes", "relationship_id", relKey, rel.conclusion.notes);
+			saveAttributesFor("relationship_attributes", "relationship_id", relKey, rel.attributes);
 		}
 
 		std::vector<gedcomx::Relationship> loadRelationshipsForPerson(const std::string& personKey) {
@@ -1530,6 +1531,7 @@ namespace storage {
 			if (sqlite3_column_type(s, 8) != SQLITE_NULL)
 				rel.childOrder = sqlite3_column_int(s, 8);
 			rel.conclusion.notes = loadNotesFor("relationship_notes", "relationship_id", relKey);
+			rel.attributes = loadAttributesFor("relationship_attributes", "relationship_id", relKey);
 			rel.conclusion.sources = loadCitationRefsFor("relationship_citations", "relationship_id", relKey);
 			
 			return rel;

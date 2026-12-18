@@ -34,6 +34,18 @@ namespace storage {
 			sql("CREATE INDEX idx_people_group_members_person_id ON people_group_members(person_id);");
 		} });
 
+		// v11: relationship atributes
+		plan.steps.push_back({ 11, false, [](const SqlRunner& sql) {
+			sql(R"(CREATE TABLE relationship_attributes (
+				row_key TEXT PRIMARY KEY,
+				relationship_id TEXT NOT NULL,
+				type TEXT,
+				value TEXT,
+				FOREIGN KEY (relationship_id) REFERENCES relationships(row_key) ON DELETE CASCADE
+			);)");
+			sql("CREATE INDEX idx_relationship_attributes_relationship_id ON relationship_attributes(relationship_id);");
+		} });
+
 		return plan;
 	}
 }

@@ -1,17 +1,17 @@
-# WHP Program - Database Schema Overview (v10)
+# WHP Program - Database Schema Overview (v11)
 
-Source of truth: `libs/storage/src/schema.h` (`kSchemaVersion = 10`, run through `exec(kSchemaSql)` in `database.cpp`).
+Source of truth: `libs/storage/src/schema.h` (`kSchemaVersion = 11`, run through `exec(kSchemaSql)` in `database.cpp`).
 `PRAGMA user_version` is set to `kSchemaVersion` when a database is created (table count == 0).
 `PRAGMA foreign_keys = ON` is always set.
 
-## Table groups (50 tables + indexes)
+## Table groups (51 tables + indexes)
 
 | Group | Tables |
 |---|---|
 | Sources | `sources`, `source_notes`, `source_attributes` |
 | Citations | `citations`, `citation_notes`, `citation_attributes` |
 | Persons | `persons`, `names`, `name_forms`, `name_parts`, `person_facts`, `person_fact_notes`, `person_fact_citations`, `person_fact_attributes`, `person_notes`, `person_citations`, `person_attributes`, `person_addresses`, `person_links` |
-| Relationships | `relationships`, `relationship_facts`, `relationship_fact_notes`, `relationship_fact_citations`, `relationship_fact_attributes`, `relationship_notes`, `relationship_citations` |
+| Relationships | `relationships`, `relationship_facts`, `relationship_fact_notes`, `relationship_fact_citations`, `relationship_fact_attributes` (unused), `relationship_notes`, `relationship_citations`, `relationship_attributes` (v11) |
 | Events | `events`, `event_roles`, `event_notes`, `event_citations`, `event_attributes`, `event_role_notes`, `event_role_citations`, `event_role_attributes` |
 | Places | `places`, `place_names`, `place_jurisdictions`, `place_urls`, `place_notes`, `place_citations` |
 | Agents | `agents`, `agent_names`, `agent_emails`, `agent_phones`, `agent_addresses` |

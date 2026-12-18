@@ -238,6 +238,7 @@ namespace gedcomx {
 		}
 
 		rel.conclusion = parseConclusion(j);
+		rel.attributes = parseAttributes(j);
 
 		return rel;
 	}
@@ -722,6 +723,9 @@ namespace gedcomx {
 			}
 			j["facts"] = facts;
 		}
+
+		if (!rel.attributes.empty())
+			j["attributes"] = serializeAttributes(rel.attributes);
 
 		return j;
 	}

@@ -63,8 +63,7 @@ void Window::requestNewPersonEditor() {
 	selectedSourceIndex_ = -1;
 	resetFactForm();
 
-	editingAttributeIndex_ = -1;
-	attrTypeBuffer_[0] = attrValueBuffer_[0] = '\0';
+	personAttrForm_.reset();
 
 	editingAddressIndex_ = -1;
 	addrStateBuffer_[0] = addrCityBuffer_[0] = addrStateBuffer_[0] = addrPostalBuffer_[0] = addrCountryBuffer_[0] = '\0';
@@ -129,8 +128,7 @@ void Window::requestEditPersonEditor(const gedcomx::Person& person) {
 	selectedSourceIndex_ = -1;  // resolved against knownSources in the top strip
 	resetFactForm();
 
-	editingAttributeIndex_ = -1;
-	attrTypeBuffer_[0] = attrValueBuffer_[0] = '\0';
+	personAttrForm_.reset();
 
 	editingAddressIndex_ = -1;
 	addrStreetBuffer_[0] = addrCityBuffer_[0] = addrStateBuffer_[0] = addrPostalBuffer_[0] = addrCountryBuffer_[0] = '\0';
@@ -366,22 +364,26 @@ void Window::renderPersonEditorCitationsTab(const std::vector<gedcomx::SourceDes
 }
 
 void Window::renderPersonEditorAttributesTab() {
-	for (int i = 0; i < (int)workingPerson_.attributes.size(); ++i) {
+	renderAttributesList(workingPerson_.attributes, personAttrForm_);
+}
+
+void Window::renderAttributesList(std::vector<gedcomx::Attribute>& attributes, AttributesForm& form) {
+	for (int i = 0; i < (int)attributes.size(); ++i) {
 		ImGui::PushID(i);
-		const auto& attr = workingPerson_.attributes[i];
+		const auto& attr = attributes[i];
 		ImGui::BulletText("%s: %s", attr.type.c_str(), attr.value.c_str());
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
-			editingAttributeIndex_ = i;
-			strncpy_s(attrTypeBuffer_, attr.type.c_str(), sizeof(attrTypeBuffer_) - 1);
-			strncpy_s(attrValueBuffer_, attr.value.c_str(), sizeof(attrValueBuffer_) - 1);
+			form.editingIndex = i;
+			strncpy_s(form.type, attr.type.c_str(), _TRUNCATE);
+			strncpy_s(form.value, attr.value.c_str(), _TRUNCATE);
 		}
 		ImGui::SameLine();
 		bool removed = false;
 		if (ImGui::SmallButton("Remove")) {
-			workingPerson_.attributes.erase(workingPerson_.attributes.begin() + i);
-			if (editingAttributeIndex_ == i) editingAttributeIndex_ = -1;
-			else if (editingAttributeIndex_ > i) --editingAttributeIndex_;
+			attributes.erase(attributes.begin() + i);
+			if (form.editingIndex == i) form.reset();
+			else if (form.editingIndex > i) --form.editingIndex;
 			removed = true;
 		}
 		ImGui::PopID();
@@ -389,36 +391,34 @@ void Window::renderPersonEditorAttributesTab() {
 	}
 
 	ImGui::Separator();
-	ImGui::Text(editingAttributeIndex_ >= 0 ? "Edit Attribute" : "Add Attribute");
-	ImGui::InputText("Type", attrTypeBuffer_, sizeof(attrTypeBuffer_));
-	ImGui::InputText("Value", attrValueBuffer_, sizeof(attrValueBuffer_));
+	ImGui::Text(form.editingIndex >= 0 ? "Edit Attribute" : "Add Attribute");
+	ImGui::InputText("Type", form.type, sizeof(form.type));
+	ImGui::InputText("Value", form.value, sizeof(form.value));
 
-	bool empty = attrTypeBuffer_[0] == '\0' || attrValueBuffer_[0] == '\0';
+	bool empty = form.type[0] == '\0' || form.value[0] == '\0';
 	ImGui::BeginDisabled(empty);
-	if (ImGui::Button(editingAttributeIndex_ >= 0 ? "Update Attribute" : "Add Attribute")) {
+	if (ImGui::Button(form.editingIndex >= 0 ? "Update Attribute" : "Add Attribute")) {
 		gedcomx::Attribute attr;
-		attr.type = attrTypeBuffer_;
-		attr.value = attrValueBuffer_;
+		attr.type = form.type;
+		attr.value = form.value;
 
-		if (editingAttributeIndex_ >= 0) {
-			attr.id = workingPerson_.attributes[editingAttributeIndex_].id;
-			workingPerson_.attributes[editingAttributeIndex_] = attr;
+		if (form.editingIndex >= 0) {
+			attr.id = attributes[form.editingIndex].id;
+			attributes[form.editingIndex] = attr;
 		}
 		else {
 			attr.id = idgen::generateLocalId("AT_");
-			workingPerson_.attributes.push_back(attr);
+			attributes.push_back(attr);
 		}
 
-		editingAttributeIndex_ = -1;
-		attrTypeBuffer_[0] = attrValueBuffer_[0] = '\0';
+		form.reset();
 	}													
 	ImGui::EndDisabled();
 
-	if (editingAttributeIndex_ >= 0) {
+	if (form.editingIndex >= 0) {
 		ImGui::SameLine();
 		if (ImGui::Button("Cancel Edit")) {
-			editingAttributeIndex_ = -1;
-			attrTypeBuffer_[0] = attrValueBuffer_[0] = '\0'; 
+			form.reset(); 
 		}
 	}
 }

@@ -4,6 +4,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <filesystem>
+#include <sqlite3.h>
 
 #include "test_helpers.h"
 #include "storage/database.h"
@@ -669,4 +671,84 @@ TEST_CASE("fillMissingChildOrder is safe to run twice and ignores couples") {
 
 	for (const auto& rel : db.loadRelationshipsForPerson("S1:P2"))
 		CHECK_FALSE(rel.childOrder.has_value());
+}
+
+TEST_CASE("A relationship's attributes round-trip through storage") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "P2" });
+
+	gedcomx::Relationship r;
+	r.id = "R1";
+	r.type = "http://gedcomx.org/Couple";
+	r.person1Id = "P1";
+	r.person2Id = "P2";
+	r.attributes.push_back({ "AT_1", "Dowry", "Two oxen" });
+	r.attributes.push_back({ "AT_2", "Witness", "Laban" });
+	db.save(r, "S1");
+
+	const auto loaded = db.loadRelationshipsForPerson("S1:P1");
+	REQUIRE(loaded.size() == 1);
+	REQUIRE(loaded[0].attributes.size() == 2);
+	const std::string type0 = loaded[0].attributes[0].type;
+	const std::string value1 = loaded[0].attributes[1].value;
+	CHECK(type0 == "Dowry");
+	CHECK(value1 == "Laban");
+}
+
+TEST_CASE("Resaving a relationship replaces its attributes") {
+	storage::Database db(":memory:");
+	testutil::saveSource(db, "S1");
+	savePeople(db, { "P1", "P2" });
+
+	gedcomx::Relationship r;
+	r.id = "R1";
+	r.type = "http://gedcomx.org/Couple";
+	r.person1Id = "P1";
+	r.person2Id = "P2";
+	r.attributes.push_back({ "AT_1", "Dowry", "Two oxen" });
+	r.attributes.push_back({ "AT_2", "Witness", "Laban" });
+	db.save(r, "S1");
+
+	r.attributes.clear();  // what the editor does when the user removes both and adds one
+	r.attributes.push_back({ "AT_3", "Residence notes", "Haran" });
+	db.save(r, "S1");
+
+	const auto loaded = db.loadRelationshipsForPerson("S1:P1");
+	REQUIRE(loaded.size() == 1);
+	REQUIRE(loaded[0].attributes.size() == 1);  // not 3
+	const std::string type0 = loaded[0].attributes[0].type;
+	CHECK(type0 == "Residence notes");
+}
+
+TEST_CASE("Deleting a relationship removes its attributes") {
+	const auto path = (std::filesystem::temp_directory_path() / "whp_rel_attrs.db").string();
+	std::filesystem::remove(path);
+	{
+		storage::Database db(path);
+		testutil::saveSource(db, "S1");
+		savePeople(db, { "P1", "P2" });
+
+		gedcomx::Relationship r;
+		r.id = "R1";
+		r.type = "http://gedcomx.org/Couple";
+		r.person1Id = "P1";
+		r.person2Id = "P2";
+		r.attributes.push_back({ "AT_1", "Dowry", "Two oxen" });
+		db.save(r, "S1");
+
+		CHECK(db.deleteRelationship("S1:R1"));
+	}
+
+	sqlite3* raw = nullptr;
+	REQUIRE(sqlite3_open(path.c_str(), &raw) == SQLITE_OK);
+	sqlite3_stmt* stmt = nullptr;
+	REQUIRE(sqlite3_prepare_v2(raw, "SELECT COUNT(*) FROM relationship_attributes;", -1, &stmt, nullptr) == SQLITE_OK);
+	REQUIRE(sqlite3_step(stmt) == SQLITE_ROW);
+	const int remaining = sqlite3_column_int(stmt, 0);
+	sqlite3_finalize(stmt);
+	sqlite3_close(raw);
+	std::filesystem::remove(path);
+
+	CHECK(remaining == 0);
 }

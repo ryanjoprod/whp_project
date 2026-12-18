@@ -375,6 +375,16 @@ private:
 		char surname[128] = "";
 	};
 
+	struct AttributesForm {
+		int editingIndex = -1;  // -1 = adding a new attribute
+		char type[128] = "";
+		char value[256] = "";
+		void reset() {
+			editingIndex = -1;
+			type[0] = value[0] = '\0';
+		}
+	};
+
 	// Draws a list of Selectable rows, giving each a unique ImGui ID via
 	// "displayText##uniqueId" so items with identical display text (e.g.
 	// two people both named "Adam") don't collide - see ImGui's ID-stack
@@ -514,9 +524,8 @@ private:
 	char primaryCallNameBuffer_[128] = "";
 	int genderIndex_ = 2;  // 0=Female, 1=Male, 2=Unknown, 3=Other
 
-	int editingAttributeIndex_ = -1;
-	char attrTypeBuffer_[128] = "";
-	char attrValueBuffer_[256] = "";
+	AttributesForm personAttrForm_;
+	AttributesForm relAttrForm_;
 
 	int editingAddressIndex_ = -1;
 	char addrStreetBuffer_[128] = "";
@@ -570,6 +579,7 @@ private:
 	static std::vector<gedcomx::Note> collectNotes(const std::vector<EditableNote>& notes);
 	void fillCitationForm(const gedcomx::Citation& c);
 	void startNewCitationForm();
+	void renderAttributesList(std::vector<gedcomx::Attribute>& attributes, AttributesForm& form);
 	std::vector<gedcomx::SourceReference>& citationTargetRefs();
 
 	std::optional<std::pair<gedcomx::Person, std::string>> personEditResult_;

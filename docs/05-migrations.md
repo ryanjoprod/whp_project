@@ -5,9 +5,9 @@ Tests: `tests/storage/test_schema_version.cpp`, `test_migrations.cpp`.
 
 ## Versions
 
-- `kSchemaVersion` (10): the layout this build creates.
+- `kSchemaVersion` (11): the layout this build creates.
 - `kMinSupportedVersion` (9): the oldest layout this build can open or upgrade from.
-- v9 was the frozen baseline; v10 is the first real step (below). v8 and lower were pre-release drafts and are refused with a "create a new project" message.
+- v9 was the frozen baseline; v10 is the first real step and v11 the second (both below). v8 and lower were pre-release drafts and are refused with a "create a new project" message.
 - The version lives in `PRAGMA user_version`. A new database is stamped with the target version when it is created (table count == 0).
 
 ## What happens when a project is opened
@@ -41,6 +41,10 @@ Tests in `test_migrations.cpp`:
 
 Opening a v9 project in the app upgrades it and leaves `<file>.db.v9.bak` next to it (seen on a real test project).
 
+## The v11 step
+
+One new table, `relationship_attributes(row_key, relationship_id, type, value)` with a foreign key to `relationships(row_key) ON DELETE CASCADE`, and its index `idx_relationship_attributes_relationship_id` (issue #8, decision 52). Additive, so `needsForeignKeysOff = false`; plain `CREATE TABLE` in the step, `IF NOT EXISTS` in `kSchemaSql`. A v9 project runs the v10 and the v11 step in one open, with one `.v9.bak`; a v10 project gets `.v10.bak`. No new fixture was added: the existing equivalence test already takes both v9 fixtures through every step and compares the result with a fresh database. The unused `relationship_fact_attributes` table (no model field uses it) was left alone, because dropping a table is not additive.
+
 ## The rule for every future schema change
 
 Three edits, always together:
@@ -52,7 +56,7 @@ Which kind of change is cheap or expensive:
 - Cheap (additive): `ADD COLUMN`, new tables, new indexes.
 - Expensive: changing constraints, column types, or keys. These are table rebuilds: create the new table, copy rows, drop the old one, rename, recreate indexes, with `needsForeignKeysOff = true`.
 
-Every step is covered by the equivalence test (fresh database against an upgraded fixture). When adding v11, run it against both v9 fixtures and add the same checks for the new tables, and consider a v10 fixture.
+Every step is covered by the equivalence test (fresh database against an upgraded fixture). Adding a step needs no new test of its own for the layout: the equivalence test runs both v9 fixtures through every step. v11 was checked that way; a v10 fixture was not added, because a fixture is only worth adding for a version that shipped to real data.
 
 ## Test fixtures
 
