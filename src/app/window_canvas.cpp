@@ -15,6 +15,7 @@
 #include "edge_route.h"
 #include "spring_style.h"
 #include "text_format.h"
+#include "child_list.h"
 
 #include "storage/database.h"
 
@@ -1098,14 +1099,21 @@ void Window::renderDetailsPanel(
         }
 
         bool shownChildren = false;
-        for (const auto& rel : relationships) {
-            if (rel.type != gedcomx::kParentChildType || rel.person1Id != person.id) continue;
-            if (!shownChildren) {
-                ImGui::Spacing();
-                ImGui::Text("Children:");
-                shownChildren = true;
-            }
-            ImGui::BulletText("%s%s", nameOf(rel.person2Id).c_str(), parentageText(rel).c_str());
+        std::map<std::string, long long> birthSort;
+        for (const auto& p : people)
+            if (const auto* birth = p.primaryBirthFact(); birth && birth->date.sortValue)
+                birthSort[p.id] = *birth->date.sortValue;
+
+        const auto children = whp::childrenOf(person.id, relationships, birthSort);
+        if (!children.empty()) {
+            ImGui::Spacing();
+            ImGui::Text("Children:");
+        }
+        for (const auto& child : children) {
+            std::string text = nameOf(child.childId);
+            if (!child.otherParentId.empty()) text += " - " + nameOf(child.otherParentId);
+            if (!child.parentage.empty()) text += " - " + gedcomx::formatTypeUri(child.parentage);
+            ImGui::BulletText("%s", text.c_str());
         }
 
         ImGui::Spacing();

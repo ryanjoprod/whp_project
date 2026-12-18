@@ -30,6 +30,7 @@ add_executable(app WIN32
 	edge_route.cpp
 	fact_form.cpp
 	text_format.cpp
+	child_list.cpp
 )
 
 target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared imgui::imgui)
