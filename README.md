@@ -4,7 +4,7 @@ A desktop genealogy visualizer written in modern C++. It reads and writes [GEDCO
 
 WHP Program is also a learning project: a place to practice clean architecture, CMake, a database layer and immediate-mode graphics in one real application.
 
-**Status:** version 0.1.0, first release. Windows (64-bit) is the supported platform. The database layout (schema v9) is frozen, and projects made with this version will be migrated forward by later versions.
+**Status:** version 0.1.0, first release. Windows (64-bit) is the supported and packaged platform. The code also builds, passes its tests and runs on Arch Linux (tried under WSL 2). The database layout (schema v9) is frozen, and projects made with this version will be migrated forward by later versions.
 
 ## Features
 
@@ -16,6 +16,8 @@ WHP Program is also a learning project: a place to practice clean architecture, 
 - **Local only.** No account, no network access, no telemetry.
 
 ## Building
+
+This part covers Windows. For Linux see [Linux](#linux) below.
 
 Requirements:
 
@@ -52,16 +54,44 @@ cpack
 
 This produces `WHP-Program-<version>-win64.zip`: the exe, its DLLs and the Visual C++ runtime. Unzip anywhere and run `app.exe`. More detail and the problems to watch for are in [docs/04-dev-notes-and-pitfalls.md](docs/04-dev-notes-and-pitfalls.md).
 
-A `linux-debug` preset exists, but the project has not been built or tested on Linux yet. Only Windows is supported and packaged.
+### Linux
+
+The Linux build has been tried on Arch Linux (under WSL 2, with both the X11 and Wayland video drivers). It does not use vcpkg: dependencies come from the system's packages, except Dear ImGui (see below).
+
+Requirements:
+
+- CMake 3.28 or newer, Ninja, git and a C++20 compiler (GCC has been tried)
+- SDL3, SQLite, nlohmann-json and doctest from your package manager
+- `zenity` or an XDG desktop portal, for the file dialogs
+- Network access on the first configure, because CMake downloads Dear ImGui
+
+On Arch:
+
+```
+sudo pacman -S --needed base-devel git cmake ninja sdl3 sqlite nlohmann-json doctest zenity mesa
+```
+
+Then:
+
+```
+cmake --preset linux-debug
+cmake --build out/build/linux-debug
+ctest --test-dir out/build/linux-debug
+```
+
+The program is `out/build/linux-debug/src/app/app`. Other distributions need the same libraries under their own package names; only Arch has been tried. There is no `linux-release` preset and no Linux package yet.
+
+Where each library comes from is decided in `cmake/sqlite.cmake` and `cmake/imgui.cmake`: vcpkg on Windows, the system on Linux. Dear ImGui has no system package to rely on, so on Linux `cmake/imgui.cmake` fetches it from GitHub at a fixed tag and builds the SDL3 and SDL renderer backends itself. Keep that `GIT_TAG` equal to the ImGui version vcpkg installs on Windows. The Windows build is pinned by `vcpkg.json`, but the Linux libraries (SDL3, SQLite and the rest) update with your distribution, so run the tests again after large system upgrades.
 
 ## Where files are stored
 
 - Project data: in the project folder you pick (`.whproj`, `.db`, `sources/`, per-project physics settings).
-- Per-user files (log, window position, ImGui layout): `%APPDATA%\WHP\WHP Program\`.
+- Per-user files (log, window position, ImGui layout): `%APPDATA%\WHP\WHP Program\` on Windows, `~/.local/share/WHP/WHP Program/` on Linux.
 
 ## Project layout
 
 ```
+cmake          Per-platform choice of where SQLite and Dear ImGui come from (vcpkg on Windows, system packages on Linux)
 libs/gedcomx   GEDCOM X data model, JSON parsing/serialization, date and place logic, tree layout (no UI, no database)
 libs/storage   SQLite persistence behind a pimpl-wrapped Database class, schema and migrations
 src/app        The SDL3 + ImGui application: window, canvas, editors, project handling, logging

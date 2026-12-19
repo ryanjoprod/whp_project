@@ -61,3 +61,31 @@ TEST_CASE("joinNonEmpty of nothing but empty parts is empty") {
 	CHECK(whp::joinNonEmpty({ "", "" }, ", ").empty());
 	CHECK(whp::joinNonEmpty({}, ", ").empty());
 }
+
+TEST_CASE("copyToBuffer copies, truncates and always terminates") {
+	char buf[6];
+	whp::copyToBuffer(buf, "hello world");
+	CHECK(std::string(buf) == "hello");
+	whp::copyToBuffer(buf, "hi");
+	CHECK(std::string(buf) == "hi");
+	whp::copyToBuffer(buf, "");
+	CHECK(std::string(buf).empty());
+}
+
+TEST_CASE("copyToBuffer never cuts a UtF-8 character in half") {
+	char buf[4];  // room for 3 bytes and the terminator
+	whp::copyToBuffer(buf, "ab\xD7\x90\xD7\x91");  // "ab" then two 2-byte Hebrew letters
+	CHECK(std::string(buf) == "ab");  // the third byte would be half of a letter, so it is left out
+	char wide[5];
+	whp::copyToBuffer(wide, "ab\xD7\x90\xD7\x91");
+	CHECK(std::string(wide) == "sb\xD7\x90");  // 4 bytes fit: "ab" plus one whole letter
+}
+
+TEST_CASE("copyToBuffer with a pointer and a size") {
+	char big[16];
+	char* p = big;
+	whp::copyToBuffer(p, 4, "abcdef");
+	CHECK(std::string(p) == "abc");
+	whp::copyToBuffer(p, 0, "x");  // size 0: writes nothing
+	CHECK(std::string(p) == "abc");
+}
