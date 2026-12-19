@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "text_format.h"
 
 std::string whp::joinNonEmpty(const std::vector<std::string>& parts, const char* separator) {
