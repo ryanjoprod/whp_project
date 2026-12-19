@@ -41,6 +41,7 @@ add_executable(whp_tests
 	gedcomx/test_place_remap.cpp
 	gedcomx/test_place_serializer.cpp
 	gedcomx/test_date_parts.cpp
+	gedcomx/test_hebrew_calendar.cpp
 	gedcomx/test_place_logic.cpp
 	gedcomx/test_tree_layout.cpp
 	gedcomx/test_type_choices.cpp

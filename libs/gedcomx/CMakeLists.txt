@@ -8,6 +8,7 @@ add_library(gedcomx STATIC
 	src/place_logic.cpp
 	src/tree_layout.cpp
 	src/type_choices.cpp
+	src/hebrew_calendar.cpp
 )
 
 target_include_directories(gedcomx PUBLIC include)
