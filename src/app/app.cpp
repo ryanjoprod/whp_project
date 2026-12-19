@@ -130,7 +130,7 @@ void App::backUpProject(const std::string& destinationFolder) {
 #ifdef _WIN32
 	localtime_s(&local, &now);
 #else
-	localtime_s(&now, &local);
+	localtime_r(&now, &local);
 #endif
 	std::ostringstream stamp;
 	stamp << std::put_time(&local, "%Y%m%d_%H%M%S");
