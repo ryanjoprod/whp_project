@@ -3,6 +3,7 @@
 #include <cstdlib>
 
 #include "gedcomx/date_parts.h"
+#include "gedcomx/hebrew_calendar.h"
 
 namespace gedcomx {
 	namespace {
@@ -67,9 +68,12 @@ namespace gedcomx {
 			if (hebrew && yearOnly) s += "AM ";
 			if (d.day != 0) s += std::to_string(d.day) + " ";
 			if (d.month != 0) {
-				s += (d.month >= 1 && d.month <= 12)
-					? kMonthNames[d.month - 1]
-					: "month " + std::to_string(d.month);
+				if (hebrew && d.month >= 1 && d.month <= 13)
+					s += hebrewMonthName(d.year, d.month);
+				else if (!hebrew && d.month >= 1 && d.month <= 12)
+					s += kMonthNames[d.month - 1];
+				else
+					s += "month " + std::to_string(d.month);
 				s += " ";
 			}
 			s += std::to_string(std::abs(d.year));
@@ -142,6 +146,16 @@ namespace gedcomx {
 			if (d.day != 0 && d.month == 0)
 				return label + ": a day needs a month.";
 
+			if (isHebrew(calendar)) {
+				if (d.year < 1) return label + ": Hebrew years start at 1.";
+				if (d.month > 13) return label + ": the month must be 1 to 13";
+				if (d.month != 0 && hebrewDaysInMonth(d.year, d.month) == 0)
+					return label + ": " + hebrewMonthName(d.year, d.month) + " exists only in a leap year, and " + std::to_string(d.year) + " is not one.";
+				if (d.month != 0 && d.day > hebrewDaysInMonth(d.year, d.month))
+					return label + ": " + hebrewMonthName(d.year, d.month) + " has only " + std::to_string(hebrewDaysInMonth(d.year, d.month)) + " days that year.";
+				return "";
+			}
+
 			const bool simpleCalendar = isGregorian(calendar) || isJulian(calendar);
 			if (simpleCalendar) {
 				if (d.month > 12)
@@ -185,6 +199,7 @@ namespace gedcomx {
 
 	std::optional<long long> julianDayNumber(const SimpleDate& date, const std::string& calendar) {
 		if (date.year == 0) return std::nullopt;
+		if (isHebrew(calendar)) return hebrewToJdn(date.year, date.month, date.day);
 		if (!isGregorian(calendar) && !isJulian(calendar)) return std::nullopt;
 
 		const long long y = astronomicalYear(date.year);

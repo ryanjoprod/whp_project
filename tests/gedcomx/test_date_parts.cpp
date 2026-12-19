@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "gedcomx/date_parts.h"
+#include "gedcomx/hebrew_calendar.h"
 
 namespace {
 	gedcomx::DateParts regular(int y, int m = 0, int d = 0) {
@@ -31,7 +32,7 @@ TEST_CASE("A missing month or day counts as the first") {
 
 TEST_CASE("No sort value without a year or for calendars not converted yet") {
 	CHECK_FALSE(gedcomx::julianDayNumber({ 0, 5, 5 }, "").has_value());
-	CHECK_FALSE(gedcomx::julianDayNumber({ 5760, 1, 1 }, "Hebrew").has_value());
+	CHECK(gedcomx::julianDayNumber({ 5760, 1, 1 }, "Hebrew").has_value());
 }
 
 TEST_CASE("Validation catch impossible days, months, and orders") {
@@ -196,8 +197,8 @@ TEST_CASE("A date from another program readsd as its kind, or as text when it is
 }
 
 TEST_CASE("A full Hebrew date ends in AM and has no calendar label") {
-	const std::string full = "10 May 5625 AM";
-	const std::string monthYear = "May 5625 AM";
+	const std::string full = "10 Shevat 5625 AM";
+	const std::string monthYear = "Shevat 5625 AM";
 	CHECK(gedcomx::displayText(hebrew(5625, 5, 10)) == full);
 	CHECK(gedcomx::displayText(hebrew(5625, 5)) == monthYear);
 }
@@ -210,24 +211,24 @@ TEST_CASE("A bare Hebrew year starts with AM and keeps the label") {
 TEST_CASE("Quality and kinds work around the Hebrew text") {
 	gedcomx::DateParts p = hebrew(5625, 5, 10);
 	p.quality = "estimated";
-	const std::string estimated = "estimated 10 May 5625 AM";
+	const std::string estimated = "estimated 10 Shevat 5625 AM";
 	CHECK(gedcomx::displayText(p) == estimated);
 
 	p = hebrew(5625, 5, 10);
 	p.kind = gedcomx::DateKind::About;
-	const std::string about = "about 10 May 5625 AM";
+	const std::string about = "about 10 Shevat 5625 AM";
 	CHECK(gedcomx::displayText(p) == about);
 }
 
 TEST_CASE("A Hebrew range or span is labelled only when a part is a bare year") {
 	gedcomx::DateParts p = hebrew(5625, 5, 10);
 	p.kind = gedcomx::DateKind::Range;
-	p.stop = { 5625, 6, 2 };
-	const std::string full = "between 10 May 5625 AM and 2 June 5625 AM";
+	p.stop = { 5625, 7, 2 };
+	const std::string full = "between 10 Shevat 5625 AM and 2 Adar 5625 AM";
 	CHECK(gedcomx::displayText(p) == full);
 
 	p.kind = gedcomx::DateKind::Span;
-	const std::string span = "from 10 May 5625 AM to 2 June 5625 AM";
+	const std::string span = "from 10 Shevat 5625 AM to 2 Adar 5625 AM";
 	CHECK(gedcomx::displayText(p) == span);
 
 	p.start = { 5625, 0, 0 };
@@ -236,7 +237,7 @@ TEST_CASE("A Hebrew range or span is labelled only when a part is a bare year") 
 	CHECK(gedcomx::displayText(p) == bare);
 
 	p.start = { 5625, 5, 10 };  // a full start with a bare end still gets the label
-	const std::string mixed = "from 10 May 5625 AM to AM 5630 (Hebrew)";
+	const std::string mixed = "from 10 Shevat 5625 AM to AM 5630 (Hebrew)";
 	CHECK(gedcomx::displayText(p) == mixed);
 }
 
@@ -253,10 +254,11 @@ TEST_CASE("Other calendars keep their label and plain text") {
 
 TEST_CASE("A Hebrew date keeps its calendar and formal form through toDate and fromDate") {
 	const auto d = gedcomx::toDate(hebrew(5625, 5, 10));
-	CHECK(d.original == "10 May 5625 AM");
+	CHECK(d.original == "10 Shevat 5625 AM");
 	CHECK(d.formal == "+5625-05-10");
 	CHECK(d.calendar == "Hebrew");
-	CHECK_FALSE(d.sortValue.has_value());
+	REQUIRE(d.sortValue.has_value());
+	CHECK(*d.sortValue == *gedcomx::hebrewToJdn(5625, 5, 10));
 
 	const auto back = gedcomx::fromDate(d);
 	CHECK(back.calendar == "Hebrew");
@@ -264,4 +266,32 @@ TEST_CASE("A Hebrew date keeps its calendar and formal form through toDate and f
 	CHECK(back.start.year == 5625);
 	CHECK(back.start.month == 5);
 	CHECK(back.start.day == 10);
+}
+
+TEST_CASE("Hebrew month names appear in the text") {
+	const std::string leap = "1 Adar I 5784 AM";
+	const std::string plain = "1 Adar 5785 AM";
+	const std::string second = "1 Adar II 5784 AM";
+	CHECK(gedcomx::displayText(hebrew(5784, 6, 1)) == leap);
+	CHECK(gedcomx::displayText(hebrew(5785, 7, 1)) == plain);
+	CHECK(gedcomx::displayText(hebrew(5784, 7, 1)) == second);
+}
+
+TEST_CASE("Hebrew dates are checked against the Hebrew calendar") {
+	CHECK(gedcomx::validateDateParts(hebrew(5785, 7, 29)).empty());
+	CHECK_FALSE(gedcomx::validateDateParts(hebrew(5785, 7, 30)).empty());  // Adar has 29 days
+	CHECK_FALSE(gedcomx::validateDateParts(hebrew(5785, 6, 1)).empty());  // no Adar I in a plain year
+	CHECK(gedcomx::validateDateParts(hebrew(5784, 6, 30)).empty());  // Adar I has 30 days
+	CHECK_FALSE(gedcomx::validateDateParts(hebrew(5786, 2, 30)).empty());  // Cheshvan 586 has 29 days
+	CHECK(gedcomx::validateDateParts(hebrew(5783, 2, 30)).empty());  // and 30 in 5783
+	CHECK_FALSE(gedcomx::validateDateParts(hebrew(5785, 14, 1)).empty());
+}
+
+TEST_CASE("A Hebrew date gets a sort value, a bare year sorts as the new year") {
+	const auto year = gedcomx::toDate(hebrew(5785));
+	REQUIRE(year.sortValue.has_value());
+	CHECK(*year.sortValue == *gedcomx::hebrewToJdn(5785, 1, 1));
+	const auto later = gedcomx::toDate(hebrew(5785, 8, 15));
+	REQUIRE(later.sortValue.has_value());
+	CHECK(*later.sortValue > *year.sortValue);
 }
