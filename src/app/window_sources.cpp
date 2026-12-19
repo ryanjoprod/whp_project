@@ -8,10 +8,10 @@ void Window::openSourceEditor(SourceEditorOwner owner, const gedcomx::SourceDesc
 	showSourceEditor_ = true;
 	workingSource_ = existing ? *existing : gedcomx::SourceDescription{};
 
-	strncpy_s(sourceTitleBuffer_, workingSource_.primaryTitle().c_str(), sizeof(sourceTitleBuffer_) - 1);
-	strncpy_s(sourceAuthorBuffer_, workingSource_.author.c_str(), sizeof(sourceAuthorBuffer_) - 1);
-	strncpy_s(sourcePubInfoBuffer_, workingSource_.publication.c_str(), sizeof(sourcePubInfoBuffer_) - 1);
-	strncpy_s(sourceAbbrevBuffer_, workingSource_.abbreviation.c_str(), sizeof(sourceAbbrevBuffer_) - 1);
+	whp::copyToBuffer(sourceTitleBuffer_, workingSource_.primaryTitle().c_str());
+	whp::copyToBuffer(sourceAuthorBuffer_, workingSource_.author.c_str());
+	whp::copyToBuffer(sourcePubInfoBuffer_, workingSource_.publication.c_str());
+	whp::copyToBuffer(sourceAbbrevBuffer_, workingSource_.abbreviation.c_str());
 	fillEditableNotes(sourceNotes_, workingSource_.notes);
 	fillEditableAttributes(sourceAttributes_, workingSource_.attributes);
 

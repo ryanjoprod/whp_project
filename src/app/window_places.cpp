@@ -11,7 +11,7 @@ namespace {
 
 	void copyText(char* dest, size_t size, const std::string& text) {
 		dest[0] = '\0';
-		strncpy_s(dest, size, text.c_str(), _TRUNCATE);
+		whp::copyToBuffer(dest, size, text.c_str());
 	}
 
 	const std::vector<std::string>& placeTypeBuiltIns() {

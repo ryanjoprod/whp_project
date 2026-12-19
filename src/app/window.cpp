@@ -264,7 +264,7 @@ bool Window::renderSuggestInput(const char* id, char* buffer, size_t size, const
 			if (!needle.empty() && lowered(s).find(needle) == std::string::npos) continue;
 			++shown;
 			if (ImGui::Selectable(s.c_str())) {
-				strncpy_s(buffer, size, s.c_str(), _TRUNCATE);
+				whp::copyToBuffer(buffer, size, s.c_str());
 				changed = true;
 				ImGui::CloseCurrentPopup();
 			}

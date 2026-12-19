@@ -357,10 +357,10 @@ void Window::renderRelationshipEditorFactsTab() {
             relEditingFactIndex_ = i;
             relSelectedFactTypeIndex_ = gedcomx::indexOfType(choices, fact.type);
 
-            strncpy_s(relFactTypeCustomBuffer_, fact.type.c_str(), sizeof(relFactTypeCustomBuffer_) - 1);
-            strncpy_s(relFactDateBuffer_, fact.date.original.c_str(), sizeof(relFactDateBuffer_) - 1);
-            strncpy_s(relFactPlaceBuffer_, fact.place.original.c_str(), sizeof(relFactPlaceBuffer_) - 1);
-            strncpy_s(relFactValueBuffer_, fact.value.c_str(), _TRUNCATE);
+            whp::copyToBuffer(relFactTypeCustomBuffer_, fact.type.c_str());
+            whp::copyToBuffer(relFactDateBuffer_, fact.date.original.c_str());
+            whp::copyToBuffer(relFactPlaceBuffer_, fact.place.original.c_str());
+            whp::copyToBuffer(relFactValueBuffer_, fact.value.c_str());
             relFactDate_ = fact.date;  // the whole date: formal form, calendar, quality and sort value
             relFactPlaceId_ = fact.place.descriptionId;
         }
@@ -400,7 +400,7 @@ void Window::renderRelationshipEditorFactsTab() {
     ImGui::InputText("Place", relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_));  // what the source says
     if (renderPlacePicker("##relFactPlace", relFactPlaceId_, nullptr, ImGui::CalcItemWidth() - 60.0f)) {
         if (relFactPlaceBuffer_[0] == '\0')
-            strncpy_s(relFactPlaceBuffer_, placeTitleById(relFactPlaceId_).c_str(), _TRUNCATE);
+            whp::copyToBuffer(relFactPlaceBuffer_, placeTitleById(relFactPlaceId_).c_str());
     }
     applyPendingPlaceLink(PlaceEditorOwner::Relationship, relFactPlaceId_, relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_));
     ImGui::SameLine(0.0f, 4.0f);
@@ -537,7 +537,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
         renderPlaceEditor(PlaceEditorOwner::Relationship, knownSources);
         if (auto picked = renderDateEditor(DateEditorTarget::RelationshipFact)) {
             relFactDate_ = *picked;
-            strncpy_s(relFactDateBuffer_, picked->original.c_str(), _TRUNCATE);
+            whp::copyToBuffer(relFactDateBuffer_, picked->original.c_str());
         }
 
         ImGui::Separator();

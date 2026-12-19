@@ -132,8 +132,8 @@ void Window::startNewCitationForm() {
 
 void Window::fillCitationForm(const gedcomx::Citation& c) {
 	workingCitation_ = c;
-	strncpy_s(citationPageBuffer_, c.page.c_str(), sizeof(citationPageBuffer_) - 1);
-	strncpy_s(citationDateBuffer_, c.date.original.c_str(), sizeof(citationDateBuffer_) - 1);
+	whp::copyToBuffer(citationPageBuffer_, c.page.c_str());
+	whp::copyToBuffer(citationDateBuffer_, c.date.original.c_str());
 	citationDate_ = c.date;  // the whole date, with its formal form, calendar and sort value
 
 	citationConfidenceIndex_ = 0;
@@ -187,7 +187,7 @@ void Window::fillEditableNotes(std::vector<EditableNote>& out, const std::vector
 		EditableNote note;
 		note.lang = n.lang;
 		note.subject = n.subject;
-		strncpy_s(note.text, n.text.c_str(), sizeof(note.text) - 1);
+		whp::copyToBuffer(note.text, n.text.c_str());
 		out.push_back(std::move(note));
 	}
 }
@@ -227,8 +227,8 @@ void Window::fillEditableAttributes(std::vector<EditableAttribute>& out, const s
 	for (const auto& a : attributes) {
 		EditableAttribute row;
 		row.id = a.id;
-		strncpy_s(row.type, a.type.c_str(), sizeof(row.type) - 1);
-		strncpy_s(row.value, a.value.c_str(), sizeof(row.value) - 1);
+		whp::copyToBuffer(row.type, a.type.c_str());
+		whp::copyToBuffer(row.value, a.value.c_str());
 		out.push_back(std::move(row));
 	}
 }
@@ -436,7 +436,7 @@ void Window::renderCitationEditor(CitationEditorOwner owner, const std::vector<g
 		if (auto picked = renderDateEditor(DateEditorTarget::Citation)) {
 			citationDate_ = *picked;
 			citationDateBuffer_[0] = '\0';
-			strncpy_s(citationDateBuffer_, picked->original.c_str(), sizeof(citationDateBuffer_) - 1);
+			whp::copyToBuffer(citationDateBuffer_, picked->original.c_str());
 		}
 
 		ImGui::EndPopup();

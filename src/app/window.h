@@ -36,6 +36,7 @@
 #include "camera_move.h"
 #include "app_settings.h"
 #include "window_state.h"
+#include "text_format.h"
 
 inline std::string lowered(std::string s) {
 	std::transform(s.begin(), s.end(), s.begin(),

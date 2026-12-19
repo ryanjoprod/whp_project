@@ -68,7 +68,7 @@ void Window::openDateEditor(DateEditorTarget target, const gedcomx::Date& initia
 			dateQualityIndex_ = i;
 
 	dateTextBuffer_[0] = '\0';
-	strncpy_s(dateTextBuffer_, parts.text.c_str(), sizeof(dateTextBuffer_) - 1);
+	whp::copyToBuffer(dateTextBuffer_, parts.text.c_str());
 }
 
 gedcomx::DateParts Window::dateEditorParts() const {

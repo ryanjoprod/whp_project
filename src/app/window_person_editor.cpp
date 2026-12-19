@@ -89,21 +89,21 @@ void Window::requestEditPersonEditor(const gedcomx::Person& person) {
 
 	if (!person.names.empty()) {
 		const whp::NameValues v = whp::nameValuesOf(person.names[0]);
-		strncpy_s(primaryGivenBuffer_, v.given.c_str(), _TRUNCATE);
-		strncpy_s(primarySurnameBuffer_, v.surname.c_str(), _TRUNCATE);
-		strncpy_s(primaryTitleBuffer_, v.title.c_str(), _TRUNCATE);
-		strncpy_s(primaryNicknameBuffer_, v.nickName.c_str(), _TRUNCATE);
-		strncpy_s(primaryCallNameBuffer_, v.callName.c_str(), _TRUNCATE);
+		whp::copyToBuffer(primaryGivenBuffer_, v.given.c_str());
+		whp::copyToBuffer(primarySurnameBuffer_, v.surname.c_str());
+		whp::copyToBuffer(primaryTitleBuffer_, v.title.c_str());
+		whp::copyToBuffer(primaryNicknameBuffer_, v.nickName.c_str());
+		whp::copyToBuffer(primaryCallNameBuffer_, v.callName.c_str());
 
 		for (size_t i = 1; i < person.names.size(); ++i) {
 			const whp::NameValues av = whp::nameValuesOf(person.names[i]);
 			EditableNameEntry entry;
 			entry.base = person.names[i];
-			strncpy_s(entry.given, av.given.c_str(), _TRUNCATE);
-			strncpy_s(entry.surname, av.surname.c_str(), _TRUNCATE);
-			strncpy_s(entry.title, av.title.c_str(), _TRUNCATE);
-			strncpy_s(entry.nickName, av.nickName.c_str(), _TRUNCATE);
-			strncpy_s(entry.callName, av.callName.c_str(), _TRUNCATE);
+			whp::copyToBuffer(entry.given, av.given.c_str());
+			whp::copyToBuffer(entry.surname, av.surname.c_str());
+			whp::copyToBuffer(entry.title, av.title.c_str());
+			whp::copyToBuffer(entry.nickName, av.nickName.c_str());
+			whp::copyToBuffer(entry.callName, av.callName.c_str());
 			editNames_.push_back(entry);
 		}
 	}
@@ -218,11 +218,11 @@ void Window::renderPersonEditorNamesTab() {
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingNameIndex_ = i;
-			strncpy_s(nameGivenBuffer_, name.given, _TRUNCATE);
-			strncpy_s(nameSurnameBuffer_, name.surname, _TRUNCATE);
-			strncpy_s(nameTitleBuffer_, name.title, _TRUNCATE);
-			strncpy_s(nameNicknameBuffer_, name.nickName, _TRUNCATE);
-			strncpy_s(nameCallNameBuffer_, name.callName, _TRUNCATE);
+			whp::copyToBuffer(nameGivenBuffer_, name.given);
+			whp::copyToBuffer(nameSurnameBuffer_, name.surname);
+			whp::copyToBuffer(nameTitleBuffer_, name.title);
+			whp::copyToBuffer(nameNicknameBuffer_, name.nickName);
+			whp::copyToBuffer(nameCallNameBuffer_, name.callName);
 		}
 		ImGui::SameLine();
 		bool removed = false;
@@ -249,11 +249,11 @@ void Window::renderPersonEditorNamesTab() {
 	if (ImGui::Button(editingNameIndex_ >= 0 ? "Update Name" : "Add Name")) {
 		EditableNameEntry entry;
 		if (editingNameIndex_ >= 0) entry = editNames_[editingNameIndex_];  // keeps the base and the fields the form does not show
-		strncpy_s(entry.given, nameGivenBuffer_, _TRUNCATE);
-		strncpy_s(entry.surname, nameSurnameBuffer_, _TRUNCATE);
-		strncpy_s(entry.title, nameTitleBuffer_, _TRUNCATE);
-		strncpy_s(entry.nickName, nameNicknameBuffer_, _TRUNCATE);
-		strncpy_s(entry.callName, nameCallNameBuffer_, _TRUNCATE);
+		whp::copyToBuffer(entry.given, nameGivenBuffer_);
+		whp::copyToBuffer(entry.surname, nameSurnameBuffer_);
+		whp::copyToBuffer(entry.title, nameTitleBuffer_);
+		whp::copyToBuffer(entry.nickName, nameNicknameBuffer_);
+		whp::copyToBuffer(entry.callName, nameCallNameBuffer_);
 		if (editingNameIndex_ >= 0) editNames_[editingNameIndex_] = entry;
 		else editNames_.push_back(entry);
 		resetNameForm();
@@ -280,10 +280,10 @@ void Window::renderPersonEditorFactsTab() {
 		if (ImGui::SmallButton("Edit")) {
 			editingFactIndex_ = i;
 			selectedFactTypeIndex_ = gedcomx::indexOfType(choices, fact.type);
-			strncpy_s(factTypeCustomBuffer_, fact.type.c_str(), sizeof(factTypeCustomBuffer_) - 1);
-			strncpy_s(factDateBuffer_, fact.date.original.c_str(), sizeof(factDateBuffer_) - 1);
-			strncpy_s(factPlaceBuffer_, fact.place.original.c_str(), sizeof(factPlaceBuffer_) - 1);
-			strncpy_s(factValueBuffer_, fact.value.c_str(), _TRUNCATE);
+			whp::copyToBuffer(factTypeCustomBuffer_, fact.type.c_str());
+			whp::copyToBuffer(factDateBuffer_, fact.date.original.c_str());
+			whp::copyToBuffer(factPlaceBuffer_, fact.place.original.c_str());
+			whp::copyToBuffer(factValueBuffer_, fact.value.c_str());
 			factDate_ = fact.date;  // the whole date: formal form, calendar, quality and sort value
 			factPlaceId_ = fact.place.descriptionId;
 		}
@@ -323,7 +323,7 @@ void Window::renderPersonEditorFactsTab() {
 	ImGui::InputText("Place", factPlaceBuffer_, sizeof(factPlaceBuffer_));  // what the source says
 	if (renderPlacePicker("##factPlace", factPlaceId_, nullptr, ImGui::CalcItemWidth() - 60.0f)) {
 		if (factPlaceBuffer_[0] == '\0')
-			strncpy_s(factPlaceBuffer_, placeTitleById(factPlaceId_).c_str(), _TRUNCATE);
+			whp::copyToBuffer(factPlaceBuffer_, placeTitleById(factPlaceId_).c_str());
 	}
 	applyPendingPlaceLink(PlaceEditorOwner::Person, factPlaceId_, factPlaceBuffer_, sizeof(factPlaceBuffer_));
 	ImGui::SameLine(0.0f, 4.0f);
@@ -386,8 +386,8 @@ void Window::renderAttributesList(std::vector<gedcomx::Attribute>& attributes, A
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			form.editingIndex = i;
-			strncpy_s(form.type, attr.type.c_str(), _TRUNCATE);
-			strncpy_s(form.value, attr.value.c_str(), _TRUNCATE);
+			whp::copyToBuffer(form.type, attr.type.c_str());
+			whp::copyToBuffer(form.value, attr.value.c_str());
 		}
 		ImGui::SameLine();
 		bool removed = false;
@@ -442,11 +442,11 @@ void Window::renderPersonEditorAddressesTab() {
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingAddressIndex_ = i;
-			strncpy_s(addrStreetBuffer_, addr.street.c_str(), sizeof(addrStreetBuffer_) - 1);
-			strncpy_s(addrCityBuffer_, addr.city.c_str(), sizeof(addrCityBuffer_) - 1);
-			strncpy_s(addrStateBuffer_, addr.stateOrProvince.c_str(), sizeof(addrStateBuffer_) - 1);
-			strncpy_s(addrPostalBuffer_, addr.postalCode.c_str(), sizeof(addrPostalBuffer_) - 1);
-			strncpy_s(addrCountryBuffer_, addr.country.c_str(), sizeof(addrCountryBuffer_) - 1);
+			whp::copyToBuffer(addrStreetBuffer_, addr.street.c_str());
+			whp::copyToBuffer(addrCityBuffer_, addr.city.c_str());
+			whp::copyToBuffer(addrStateBuffer_, addr.stateOrProvince.c_str());
+			whp::copyToBuffer(addrPostalBuffer_, addr.postalCode.c_str());
+			whp::copyToBuffer(addrCountryBuffer_, addr.country.c_str());
 		}
 		ImGui::SameLine();
 		bool removed = false;
@@ -543,7 +543,7 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 		renderPlaceEditor(PlaceEditorOwner::Person, knownSources);
 		if (auto picked = renderDateEditor(DateEditorTarget::PersonFact)) {
 			factDate_ = *picked;
-			strncpy_s(factDateBuffer_, picked->original.c_str(), _TRUNCATE);
+			whp::copyToBuffer(factDateBuffer_, picked->original.c_str());
 		}
 
 		renderEventEditor(knownSources);  // in this order: the picker opens the editor on a later frame
