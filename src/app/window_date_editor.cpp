@@ -2,6 +2,8 @@
 
 #include "window.h"
 
+#include "gedcomx/hebrew_calendar.h"
+
 namespace {
 	const char* const kDateCalendars[] = { "Gregorian", "Julian", "Hebrew", "French Republican", "Persian", "Islamic", "Swedish" };
 	const char* const kDateKinds[] = { "Regular", "Before", "After", "About", "Between ... and ...", "From ... to ...", "Text only" };  // same order as gedcomx::DateKind
@@ -9,14 +11,28 @@ namespace {
 	const char* const kDateQualityValues[] = { "", "estimated", "calculated" };
 	const char* const kDateMonths[] = { "(none)", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
 
-	void dateFields(const char* label, const char* id, gedcomx::SimpleDate& d, bool namedMonths) {
+	void dateFields(const char* label, const char* id, gedcomx::SimpleDate& d, bool namedMonths, bool hebrew) {
 		ImGui::PushID(id);
 		ImGui::TextUnformatted(label);
 
 		ImGui::SetNextItemWidth(70.0f);
 		ImGui::InputInt("Day", &d.day, 0, 0);
 		ImGui::SameLine();
-		if (namedMonths) {
+		if (hebrew) {
+			const std::string current = d.month == 0 ? "(none)" : (d.month >= 1 && d.month <= 13 ? gedcomx::hebrewMonthName(d.year, d.month) : "?");
+			ImGui::SetNextItemWidth(130.0f);
+			if (ImGui::BeginCombo("Month", current.c_str())) {
+				if (ImGui::Selectable("(none)", d.month == 0)) d.month = 0;
+				for (int m = 1; m <= 13; ++m) {
+					const bool exists = d.year < 1 || gedcomx::hebrewDaysInMonth(d.year, m) != 0;
+					ImGui::BeginDisabled(!exists);
+					if (ImGui::Selectable(gedcomx::hebrewMonthName(d.year, m), d.month == m)) d.month = m;
+					ImGui::EndDisabled();
+				}
+				ImGui::EndCombo();
+			}
+		}
+		else if (namedMonths) {
 			ImGui::SetNextItemWidth(130.0f);
 			ImGui::Combo("Month", &d.month, kDateMonths, IM_ARRAYSIZE(kDateMonths));  // 0 = none, 1..12
 		}
@@ -93,8 +109,8 @@ std::optional<gedcomx::Date> Window::renderDateEditor(DateEditorTarget target) {
 			ImGui::InputText("Text", dateTextBuffer_, sizeof(dateTextBuffer_));
 		}
 		else {
-			dateFields(twoDates ? "Start" : "Date", "start", dateStart_, namedMonths);
-			if (twoDates) dateFields("End", "stop", dateStop_, namedMonths);
+			dateFields(twoDates ? "Start" : "Date", "start", dateStart_, namedMonths, dateCalendarIndex_ == 2);
+			if (twoDates) dateFields("End", "stop", dateStop_, namedMonths, dateCalendarIndex_ == 2);
 			ImGui::TextDisabled("Leave the day or month at 0 if unknown. A negative year is BC.");
 		}
 
