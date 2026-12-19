@@ -29,3 +29,6 @@ vcpkg-manifest-install.log
 # OS junk
 Thumbs.db
 .DS_Store
+
+# ...except the migration test fixtures, which are source
+!tests/fixtures/*.db
