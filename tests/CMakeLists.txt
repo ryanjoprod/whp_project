@@ -1,5 +1,4 @@
 find_package(doctest CONFIG REQUIRED)
-find_package(imgui CONFIG REQUIRED)
 
 add_executable(whp_tests
 	test_main.cpp
@@ -62,6 +61,6 @@ add_executable(whp_tests
 
 target_compile_definitions(whp_tests PRIVATE WHP_TEST_FIXTURES="${CMAKE_SOURCE_DIR}/tests/fixtures")
 target_include_directories(whp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/app)
-target_link_libraries(whp_tests PRIVATE gedcomx storage animation doctest::doctest imgui::imgui)
+target_link_libraries(whp_tests PRIVATE gedcomx storage animation doctest::doctest whp_imgui)
 
 add_test(NAME whp_tests COMMAND whp_tests)
