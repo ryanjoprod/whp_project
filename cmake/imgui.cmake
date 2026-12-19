@@ -10,7 +10,7 @@ else()
 
 	include(FetchContent)
 	FetchContent_Declare(imgui_src
-		GIT_REPOSITORY https://github.com/ocornut/ingui.git
+		GIT_REPOSITORY https://github.com/ocornut/imgui.git
 		GIT_TAG v1.92.8
 		GIT_SHALLOW TRUE
 	)
