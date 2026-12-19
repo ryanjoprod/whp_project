@@ -340,6 +340,10 @@ public:
 	void requestFillChildOrder() { fillChildOrderRequested_ = true; }
 	bool consumeFillChildOrderRequest();
 
+	// Update date sort values (Issue #42)
+	void requestFillSortValues() { fillSortValuesRequested_ = true; }
+	bool consumeFillSortValuesRequest();
+
 private:
 	std::string imguiIniPath_;  // ImGui keeps a pointer to this, so it must outlive the context
 	SDL_Window* window_ = nullptr;
@@ -648,7 +652,9 @@ private:
 	void renderChildrenEditor(const std::vector<gedcomx::SourceDescription>& knownSources);
 	void renderChildrenEditorBody(const gedcomx::Person* parent1, const gedcomx::Person* person2);  // parent2 may be null
 	std::vector<gedcomx::ChildLinkInput> collectChildInputs(int slotCount, std::vector<gedcomx::Person>& newPersons) const;
+
 	bool fillChildOrderRequested_ = false;
+	bool fillSortValuesRequested_ = false;
 
 	// Delete
 	bool showDeleteConfirmModal_ = false;

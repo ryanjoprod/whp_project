@@ -34,8 +34,8 @@ Then `refreshKnownCitations()` and `knownSources_ = db_->loadAllSourceDescriptio
 
 ## Dates read from a file
 
-- `parseDate` keeps `original` and `formal` as written. If the file has no `sortValue` it is worked out from `formal` (Gregorian and Julian; a range sorts by its start; a formal date that cannot be read gets none). A `sortValue` in the file wins.
-- Rows imported before this change have NULL; re-importing the file into a new project fills them.
+- `parseDate` keeps `original` and `formal` as written. If the file has no `sortValue` it is worked out from `formal` (Gregorian, Julian and Hebrew; a range sorts by its start; a formal date that cannot be read gets none). A `sortValue` in the file wins.
+- Rows imported before this change have NULL; re-importing the file into a new project, or Data -> Fill Missing Date Sort Values, fills them.
 
 ## Place hierarchy rules
 

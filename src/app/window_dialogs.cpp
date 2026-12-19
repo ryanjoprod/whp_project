@@ -119,9 +119,19 @@ bool Window::consumeSaveProjectRequest() {
 }
 
 // --- Update Child Order ---
+
 bool Window::consumeFillChildOrderRequest() {
     bool result = fillChildOrderRequested_;
     fillChildOrderRequested_ = false;
+    return result;
+}
+
+// --- Update Date Sort Values ---
+
+
+bool Window::consumeFillSortValuesRequest() {
+    bool result = fillSortValuesRequested_;
+    fillSortValuesRequested_ = false;
     return result;
 }
 

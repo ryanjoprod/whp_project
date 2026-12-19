@@ -123,6 +123,9 @@ void Window::renderTitleBarAndMenu(const std::vector<gedcomx::SourceDescription>
             if (ImGui::MenuItem("Fill Missing Sibling Order")) {
                 requestFillChildOrder();
             }
+            if (ImGui::MenuItem("Fill Missing Date Sort Values")) {
+                requestFillSortValues();
+            }
             ImGui::EndDisabled();
             ImGui::EndMenu();
         }

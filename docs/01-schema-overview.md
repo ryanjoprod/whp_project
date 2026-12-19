@@ -55,8 +55,8 @@ Columns: `date_original`, `date_formal`, `date_calendar`, `date_quality`, `date_
 - `""` in calendar/quality means Gregorian/none. `date_sort` NULL means unknown.
 - **`date_sort` = Julian Day Number of the date's START**, NULL if unknown: month-only = 1st of the month, year-only = Jan 1, range/span = start, before/after/about = X. Quality does not change it.
 - Gregorian JDN: `a=(14-m)/12; yy=y+4800-a; mm=m+12*a-3; JDN = d + (153*mm+2)/5 + 365*yy + yy/4 - yy/100 + yy/400 - 32045` (2000-01-01 = 2451545).
-- Dates read from a file get `date_sort` computed from `date_formal` on import (Gregorian and Julian), unless the file carries its own `sortValue`. Rows saved before that change keep NULL; there is no repair step.
-- Non-Gregorian conversion and the backfill of `date_sort` are not written yet. Dual dating and "new year begins" stay inside the original text.
+- Dates read from a file get `date_sort` computed from `date_formal` on import (Gregorian, Julian and Hebrew), unless the file carries its own `sortValue`. Rows saved before that change keep NULL until Data -> Fill Missing Date Sort Values is run (decision 56).
+- Hebrew months are numbered from Tishrei and each number always means the same month: 1 Tishrei ... 5 Shevat, 6 Adar I (leap years only), 7 Adar II (the one Adar in a plain year), 8 Nisan ... 13 Elul; a bare year sorts as 1 Tishrei (decision 56). French Republican, Persian, Islamic and Swedish dates have no conversion and no sort value yet (issue #45). Dual dating and "new year begins" stay inside the original text.
 - In SQL column lists, date columns go LAST (`kDateColumns`, `kDatePlaceholders`, `kDateUpdateSet`, `bindDate`, `readDate`).
 
 ## Places
@@ -73,5 +73,5 @@ Every foreign key column that is not the leading column of its primary key has a
 
 ## Known leftovers
 
-- `date_sort` is NULL on dated rows that were imported before the importer computed it (the `v9_rich.db` fixture has such rows on purpose).
+- `date_sort` is NULL on dated rows that were imported before the importer computed it (the `v9_rich.db` fixture has such rows on purpose); Data -> Fill Missing Date Sort Values repairs them.
 - `sources.citation` is the legacy single free-text citation. Kept: dropping it would lose data from imported files. Exported as `citations[0]`.

@@ -1,6 +1,3 @@
-#include "storage/database.h"
-#include "schema.h"
-
 #include <sqlite3.h>
 #include <stdexcept>
 #include <map>
@@ -8,6 +5,12 @@
 #include <set>
 #include <algorithm>
 #include <filesystem>
+
+#include "schema.h"
+
+#include "storage/database.h"
+
+#include "gedcomx/date_parts.h"
 
 namespace storage {
 	class Database::Impl {
@@ -367,6 +370,43 @@ namespace storage {
 				{ "http://gedcomx.org/ParentChild" });
 			const int changed = sqlite3_changes(db_);  // read it before the DROP below
 			exec("DROP TABLE fill_parents;");
+			tx.commit();
+			return changed;
+		}
+
+		int fillMissingSortValues() {
+			static const char* const tables[] = { "citations", "person_facts", "relationship_facts", "events", "place_names", "place_jurisdictions" };
+			struct Fix {
+				long long rowId;
+				long long sortValue;
+			};
+
+			Transaction tx(*this);
+			int changed = 0;
+			for (const char* table : tables) {
+				// Pick the rows first, then update them: do not change a table while a SELECT on it is still open
+				std::vector<Fix> fixes;
+				query(std::string("SELECT rowid, date_original, date_formal, date_calendar, date_quality FROM ") + table +
+					" WHERE date_sort IS NULL AND date_formal <> '';", {},
+					[&](sqlite3_stmt* s) {
+						gedcomx::Date d;
+						d.original = columnText(s, 1);
+						d.formal = columnText(s, 2);
+						d.calendar = columnText(s, 3);
+						d.quality = columnText(s, 4);
+						const auto sortValue = gedcomx::toDate(gedcomx::fromDate(d)).sortValue;
+						if (sortValue) fixes.push_back({ sqlite3_column_int64(s, 0), *sortValue });
+					});
+
+				for (const auto& fix : fixes) {
+					upsert(std::string("UPDATE ") + table + " SET date_sort = ? WHERE rowid = ?;",
+						[&](sqlite3_stmt* s) {
+							sqlite3_bind_int64(s, 1, fix.sortValue);
+							sqlite3_bind_int64(s, 2, fix.rowId);
+						});
+					++changed;
+				}
+			}
 			tx.commit();
 			return changed;
 		}
@@ -1672,6 +1712,10 @@ namespace storage {
 
 	int Database::fillMissingChildOrder() {
 		return impl_->fillMissingChildOrder();
+	}
+
+	int Database::fillMissingSortValues() {
+		return impl_->fillMissingSortValues();
 	}
 	
 	void Database::save(const gedcomx::SourceDescription& source) {

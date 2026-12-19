@@ -695,6 +695,18 @@ void App::run() {
 			}
 		}
 
+		if (window_.consumeFillSortValuesRequest()) {
+			try {
+				const int changed = db_->fillMissingSortValues();
+				Logger::log(LogLevel::Info, "Sort values filled in for " + std::to_string(changed) + " dates");
+				aggregateViewDirty_ = true;
+				reloadNeighborhoodFresh();
+			}
+			catch (const std::exception& e) {
+				Logger::log(LogLevel::Error, std::string("Failed to fill sort values: ") + e.what());
+			}
+		}
+
 		if (window_.consumeSaveSettingsRequest()) {
 			const std::string path = physicsSettingsPath();
 			if (path.empty()) {
