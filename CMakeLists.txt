@@ -10,6 +10,9 @@ else()
 	add_compile_options(-Werror=return-type)
 endif()
 
+include(cmake/sqlite.cmake)
+include(cmake/imgui.cmake)
+
 enable_testing()
 add_subdirectory(tests)
 

@@ -1,5 +1,4 @@
 find_package(SDL3 CONFIG REQUIRED)
-find_package(imgui CONFIG REQUIRED)
 
 add_executable(app WIN32 
 	main.cpp
@@ -34,7 +33,7 @@ add_executable(app WIN32
 	name_form.cpp
 )
 
-target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared imgui::imgui)
+target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared whp_imgui)
 target_compile_definitions(app PRIVATE WHP_VERSION="${PROJECT_VERSION}")
 
 if (MSVC)
