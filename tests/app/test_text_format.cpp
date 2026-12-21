@@ -78,7 +78,7 @@ TEST_CASE("copyToBuffer never cuts a UtF-8 character in half") {
 	CHECK(std::string(buf) == "ab");  // the third byte would be half of a letter, so it is left out
 	char wide[5];
 	whp::copyToBuffer(wide, "ab\xD7\x90\xD7\x91");
-	CHECK(std::string(wide) == "sb\xD7\x90");  // 4 bytes fit: "ab" plus one whole letter
+	CHECK(std::string(wide) == "ab\xD7\x90");  // 4 bytes fit: "ab" plus one whole letter
 }
 
 TEST_CASE("copyToBuffer with a pointer and a size") {
