@@ -45,7 +45,7 @@ jobs:
       - name: Create the vcpkg cache folder
         run: mkdir $env:VCPKG_DEFAULT_BINARY_CACHE
 
-      - name: Cache vcpkg packaes
+      - name: Cache vcpkg packages
         uses: actions/cache@v6
         with:
           path: vcpkg-cache
