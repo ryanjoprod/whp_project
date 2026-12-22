@@ -32,3 +32,7 @@ Thumbs.db
 
 # ...except the migration test fixtures, which are source
 !tests/fixtures/*.db
+
+# Claude related files
+CLAUDE.md
+.claude
