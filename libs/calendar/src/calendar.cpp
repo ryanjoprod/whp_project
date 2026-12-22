@@ -1,0 +1,120 @@
+#include "calendar/calendar.h"
+
+namespace cal {
+  namespace {
+    const char* const kMonthNames[12] = {
+      "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"
+    };
+
+		// There is no year 0 in what people type (1BC is followed by AD 1), but the maths need one.
+    int astronomicalYear(int year) {
+      return year < 0 ? year + 1 : year;
+    }
+
+    class RomanCalendar : public Calendar {
+    public:
+      int monthsInYear(int) const override { return 12; }
+
+      const char* monthName(int, int month) const override {
+        return month >= 1 && month <= 12 ? kMonthNames[month - 1] : "";
+      }
+
+      int daysInMonth(int year, int month) const override {
+        static const int days[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+        if (month < 1 || month > 12) return 0;
+        if (month == 2 && isLeap(astronomicalYear(year))) return 29;
+
+        return days[month - 1];
+      }
+
+      std::optional<long long> toJdn(const SimpleDate& date) const override {
+        if (date.year == 0) return std::nullopt;
+
+        const long long y = astronomicalYear(date.year);
+        if (y < -4700) return std::nullopt;
+
+        const long long m = date.month == 0 ? 1 : date.month;
+        const long long d = date.day == 0 ? 1 : date.day;
+        const long long a = (14 - m) / 12;
+        const long long yy = y + 4800 - a;
+        const long long mm = m + 12 * a - 3;
+
+        return d + (153 * mm + 2) / 5 + 365 * yy + yy / 4 + offset(yy);
+      }
+
+      std::optional<SimpleDate> fromJdn(long long jdn) const override {
+        long long centuries = 0;
+        long long c = 0;
+        split(jdn, centuries, c);
+        if (c < 0) return std::nullopt;
+
+        const long long d = (4 * c + 3) / 1461;
+        const long long e = c - 1461 * d / 4;
+        const long long m = (5 * e + 2) / 153;
+        const long long year = 100 * centuries + d - 4800 + m / 10;
+        if (year < -4700) return std::nullopt;
+
+        SimpleDate date;
+        date.year = static_cast<int>(year <= 0 ? year - 1 : year);
+        date.month = static_cast<int>(m + 3 - 12 * (m / 10));
+        date.day = static_cast<int>(e - (153 * m + 2) / 5 + 1);
+
+        return date;
+      }
+
+    protected:
+      // The only three things Gregorin and Julian disagree on
+      virtual bool isLeap(int year) const = 0;
+      virtual long long offset(long long shiftedYear) const = 0;
+      virtual void split(long long jdn, long long& centuries, long long& daysLeft) const = 0;
+    };
+
+    class GregorianCalendar : public RomanCalendar {
+    protected:
+      bool isLeap(int year) const override {
+        return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+      }
+
+      long long offset(long long yy) const override {
+        return -yy / 100 + yy / 400 - 32045;
+      }
+
+      void split(long long jdn, long long& centuries, long long& daysLeft) const override {
+        const long long a = jdn + 32044;
+        if (a < 0) {
+          daysLeft = -1;
+          return;
+        }
+        centuries = (4 * a + 3) / 146097;
+        daysLeft = a - 146097 * centuries / 4;
+      }
+    };
+
+    class JulianCalendar : public RomanCalendar {
+    protected:
+      bool isLeap(int year) const override {
+        return year % 4 == 0;
+      }
+
+      long long offset(long long) const override {
+        return -32083;
+      }
+
+      void split(long long jdn, long long& centuries, long long& daysLeft) const override {
+        centuries = 0;
+        daysLeft = jdn + 32082;
+      }
+    };
+  }
+
+  const Calendar* calendarFor(const std::string& name) {
+    static const GregorianCalendar gregorian;
+    static const JulianCalendar julian;
+
+    if (name.empty() || name == "Gregorian") return &gregorian;
+    if (name == "Julian") return &julian;
+
+    return nullptr;
+  }
+}

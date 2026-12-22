@@ -4,17 +4,13 @@
 #include <string>
 
 #include "gedcomx/fact.h"  // for Date
+#include "calendar/simple_date.h"
 
 namespace gedcomx {
 	enum class DateKind { Regular, Before, After, About, Range, Span, TextOnly };
 
-	// One calendar date. 0 means "not given". A negative year is BC (there is no year 0).
-	struct SimpleDate {
-		int year = 0;
-		int month = 0;
-		int day = 0;
-	};
-
+  using cal::SimpleDate;
+  
 	// What the Date editor edits; Date is what gets stored.
 	struct DateParts {
 		DateKind kind = DateKind::Regular;

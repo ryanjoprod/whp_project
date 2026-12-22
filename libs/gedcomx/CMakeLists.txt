@@ -12,4 +12,4 @@ add_library(gedcomx STATIC
 )
 
 target_include_directories(gedcomx PUBLIC include)
-target_link_libraries(gedcomx PUBLIC nlohmann_json::nlohmann_json)
+target_link_libraries(gedcomx PUBLIC calendar nlohmann_json::nlohmann_json)

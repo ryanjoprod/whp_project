@@ -5,18 +5,12 @@
 #include "gedcomx/date_parts.h"
 #include "gedcomx/hebrew_calendar.h"
 
+#include "calendar/calendar.h"
+
 namespace gedcomx {
 	namespace {
-		const char* const kMonthNames[12] = {
-			"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"
-		};
-
 		bool isGregorian(const std::string& calendar) {
 			return calendar.empty() || calendar == "Gregorian";
-		}
-
-		bool isJulian(const std::string& calendar) {
-			return calendar == "Julian";
 		}
 
 		bool isHebrew(const std::string& calendar) {
@@ -25,23 +19,6 @@ namespace gedcomx {
 
 		bool isEmptySimple(const SimpleDate& d) {
 			return d.year == 0 && d.month == 0 && d.day == 0;
-		}
-
-		// There is no year 0 in what people type (1BC is followed by AD 1), but the maths need one.
-		int astronomicalYear(int year) {
-			return year < 0 ? year + 1 : year;
-		}
-
-		bool isLeap(int year, const std::string& calendar) {
-			const int y = astronomicalYear(year);
-			if (isJulian(calendar)) return y % 4 == 0;
-			return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-		}
-
-		int daysInMonth(int year, int month, const std::string& calendar) {
-			static const int days[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-			if (month == 2 && isLeap(year, calendar)) return 29;
-			return days[month - 1];
 		}
 
 		std::string pad(int value, int width) {
@@ -71,7 +48,7 @@ namespace gedcomx {
 				if (hebrew && d.month >= 1 && d.month <= 13)
 					s += hebrewMonthName(d.year, d.month);
 				else if (!hebrew && d.month >= 1 && d.month <= 12)
-					s += kMonthNames[d.month - 1];
+					s += cal::calendarFor("")->monthName(d.year, d.month);
 				else
 					s += "month " + std::to_string(d.month);
 				s += " ";
@@ -156,13 +133,12 @@ namespace gedcomx {
 				return "";
 			}
 
-			const bool simpleCalendar = isGregorian(calendar) || isJulian(calendar);
-			if (simpleCalendar) {
-				if (d.month > 12)
-					return label + ": the month must be 1 to 12.";
-				if (d.month != 0 && d.day > daysInMonth(d.year, d.month, calendar))
-					return label + ": " + kMonthNames[d.month - 1] + " has only " + std::to_string(daysInMonth(d.year, d.month, calendar)) + " days that year.";
-			}
+      if (const cal::Calendar* c = cal::calendarFor(calendar)) {
+        if (d.month > c->monthsInYear(d.year))
+          return label + ": the month must be 1 to 12.";
+        if (d.month != 0 && d.day > c->daysInMonth(d.year, d.month))
+          return label + ": " + c->monthName(d.year, d.month) + " has only " + std::to_string(c->daysInMonth(d.year, d.month)) + " day that year.";
+      }
 			else {
 				if (d.month > 13)
 					return label + ": the month must be 1 to 13.";
@@ -173,7 +149,7 @@ namespace gedcomx {
 		}
 
     bool hasDayNumber(const std::string& calendar) {
-      return isGregorian(calendar) || isJulian(calendar) || isHebrew(calendar);
+      return isHebrew(calendar) || cal::calendarFor(calendar) != nullptr;
     }
 
     bool isPartial(const SimpleDate& d) { return (d.month == 0 || d.day == 0); }
@@ -187,7 +163,7 @@ namespace gedcomx {
     SimpleDate lastDayOf(SimpleDate d, const std::string& calendar) {
       const bool hebrew = isHebrew(calendar);
       if (d.month == 0) d.month = hebrew ? 13 : 12;
-      if (d.day == 0) d.day = hebrew ? hebrewDaysInMonth(d.year, d.month) : daysInMonth(d.year, d.month, calendar);
+      if (d.day == 0) d.day = hebrew ? hebrewDaysInMonth(d.year, d.month) : cal::calendarFor(calendar)->daysInMonth(d.year, d.month);
       return d;
     }
 
@@ -225,22 +201,11 @@ namespace gedcomx {
 	std::optional<long long> julianDayNumber(const SimpleDate& date, const std::string& calendar) {
 		if (date.year == 0) return std::nullopt;
 		if (isHebrew(calendar)) return hebrewToJdn(date.year, date.month, date.day);
-		if (!isGregorian(calendar) && !isJulian(calendar)) return std::nullopt;
+    
+    const cal::Calendar* c = cal::calendarFor(calendar);
+    if (!c) return std::nullopt;
 
-		const long long y = astronomicalYear(date.year);
-		if (y < -4700) return std::nullopt;  // the formula below needs a positive shifted year
-
-		const long long m = date.month == 0 ? 1 : date.month;
-		const long long d = date.day == 0 ? 1 : date.day;
-		const long long a = (14 - m) / 12;
-		const long long yy = y + 4800 - a;
-		const long long mm = m + 12 * a - 3;
-
-		long long jdn = d + (153 * mm + 2) / 5 + 365 * yy + yy / 4;
-		if (isJulian(calendar)) jdn -= 32083;
-		else jdn += -yy / 100 + yy / 400 - 32045;
-
-		return jdn;
+    return c->toJdn(date);
 	}
 
   std::optional<SimpleDate> fromJulianDayNumber(long long jdn, const std::string& calendar) {
@@ -249,29 +214,11 @@ namespace gedcomx {
       if (!h) return std::nullopt;
       return SimpleDate{ h->year, h->month, h->day };
     }
-    if (!isGregorian(calendar) && !isJulian(calendar)) return std::nullopt;
 
-    long long centuries = 0;
-    long long c = jdn + 32082;
-    if (isGregorian(calendar)) {
-      const long long a = jdn + 32044;
-      if (a < 0) return std::nullopt;
-      centuries = (4 * a + 3) / 146097;  // 146097 days in 400 years
-      c = a - 146097 * centuries / 4;
-    }
-    if (c < 0) return std::nullopt;
+    const cal::Calendar* c = cal::calendarFor(calendar);
+    if (!c) return std::nullopt;
 
-    const long long d = (4 * c + 3) / 1461;  // 1461 days in 4 years
-    const long long e = c - 1461 * d / 4;
-    const long long m = (5 * e + 2) / 153;  // 153 days in Mar-Jul
-    const long long year = 100 * centuries + d - 4800 + m / 10;  // 0 is 1 BC
-    if (year < -4700) return std::nullopt;  // julianDayNumber could not take it back
-
-    SimpleDate date;
-    date.year = static_cast<int>(year <= 0 ? year - 1 : year);
-    date.month = static_cast<int>(m + 3 - 12 * (m / 10));
-    date.day = static_cast<int>(e - (153 * m + 2) / 5 + 1);
-    return date;
+    return c->fromJdn(jdn);
   }
 
   CalendarConversion convertCalendar(const DateParts& parts, const std::string& calendar) {
