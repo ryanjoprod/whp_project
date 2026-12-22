@@ -79,7 +79,7 @@ cmake --build out/build/linux-debug
 ctest --test-dir out/build/linux-debug
 ```
 
-The program is `out/build/linux-debug/src/app/app`. Other distributions need the same libraries under their own package names; only Arch has been tried. There is no `linux-release` preset and no Linux package yet.
+The program is `out/build/linux-debug/src/app/app`. Other distributions need the same libraries under their own package names; only Arch has been tried. For an optimized build, use the `linux-release` preset. There is no Linux package yet.
 
 Where each library comes from is decided in `cmake/sqlite.cmake` and `cmake/imgui.cmake`: vcpkg on Windows, the system on Linux. Dear ImGui has no system package to rely on, so on Linux `cmake/imgui.cmake` fetches it from GitHub at a fixed tag and builds the SDL3 and SDL renderer backends itself. Keep that `GIT_TAG` equal to the ImGui version vcpkg installs on Windows. The Windows build is pinned by `vcpkg.json`, but the Linux libraries (SDL3, SQLite and the rest) update with your distribution, so run the tests again after large system upgrades.
 
