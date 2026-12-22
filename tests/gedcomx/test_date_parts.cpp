@@ -295,3 +295,86 @@ TEST_CASE("A Hebrew date gets a sort value, a bare year sorts as the new year") 
 	REQUIRE(later.sortValue.has_value());
 	CHECK(*later.sortValue > *year.sortValue);
 }
+
+namespace {
+	bool same(const gedcomx::SimpleDate& d, int y, int m, int day) {
+		return d.year == y && d.month == m && d.day == day;
+	}
+}
+
+TEST_CASE("A full date converts to the same day and back") {
+	const auto toGregorian = gedcomx::convertCalendar(hebrew(5785, 1, 1), "");
+	CHECK(toGregorian.change == gedcomx::CalendarChange::Converted);
+	CHECK(toGregorian.parts.kind == gedcomx::DateKind::Regular);
+	CHECK(same(toGregorian.parts.start, 2024, 10, 3));
+
+	const auto back = gedcomx::convertCalendar(toGregorian.parts, "Hebrew");
+	CHECK(same(back.parts.start, 5785, 1, 1));
+
+	CHECK(same(gedcomx::convertCalendar(regular(2000, 1, 1), "Julian").parts.start, 1999, 12, 19));
+	CHECK(same(gedcomx::convertCalendar(regular(1900, 3, 13), "Julian").parts.start, 1900, 2, 29));  // a Julian leap day
+}
+
+TEST_CASE("Day numbers round trip in all three calendars") {
+	for (const char* calendar : { "Gregorian", "Julian", "Hebrew" }) {
+		for (long long jdn = 2450000; jdn < 2453000; ++jdn) {  // over eight years, with Hebrew leap years
+			const auto date = gedcomx::fromJulianDayNumber(jdn, calendar);
+			REQUIRE(date.has_value());
+			REQUIRE(gedcomx::julianDayNumber(*date, calendar) == jdn);
+		}
+		for (long long jdn = 1720000; jdn < 1722000; ++jdn) {  // across 1 BC to AD 1
+			const auto date = gedcomx::fromJulianDayNumber(jdn, calendar);
+			REQUIRE(date.has_value());
+			REQUIRE(gedcomx::julianDayNumber(*date, calendar) == jdn);
+		}
+	}
+	CHECK(same(*gedcomx::fromJulianDayNumber(1721057, "Julian"), -2, 12, 31));
+	CHECK_FALSE(gedcomx::fromJulianDayNumber(347997, "Hebrew").has_value());
+	CHECK(same(*gedcomx::fromJulianDayNumber(347998, "Hebrew"), 1, 1, 1));
+}
+
+TEST_CASE("A partial Regular date becomes a Range of full days") {
+	const auto year = gedcomx::convertCalendar(hebrew(5785), "");
+	CHECK(year.change == gedcomx::CalendarChange::Widened);
+	CHECK(year.parts.kind == gedcomx::DateKind::Range);
+	CHECK(same(year.parts.start, 2024, 10, 3));
+	CHECK(same(year.parts.stop, 2025, 9, 22));
+
+	const auto month = gedcomx::convertCalendar(regular(2000, 2), "Julian");
+	CHECK(same(month.parts.start, 2000, 1, 19));
+	CHECK(same(month.parts.stop, 2000, 2, 16));
+}
+
+TEST_CASE("Ranges widen both ends; Before, After and About keep their kind") {
+	auto span = regular(2024);
+	span.kind = gedcomx::DateKind::Span;
+	span.stop = { 2025, 0, 0 };
+	span.quality = "estimated";
+	const auto converted = gedcomx::convertCalendar(span, "Julian");
+	CHECK(converted.parts.kind == gedcomx::DateKind::Span);
+	CHECK(converted.parts.quality == "estimated");
+	CHECK(same(converted.parts.start, 2023, 12, 19));
+	CHECK(same(converted.parts.stop, 2025, 12, 18));
+
+	auto one = hebrew(5785);
+	one.kind = gedcomx::DateKind::Before;
+	CHECK(same(gedcomx::convertCalendar(one, "").parts.start, 2024, 10, 3));
+	one.kind = gedcomx::DateKind::About;
+	CHECK(same(gedcomx::convertCalendar(one, "").parts.start, 2024, 10, 3));
+	one.kind = gedcomx::DateKind::After;
+	const auto after = gedcomx::convertCalendar(one, "");
+	CHECK(after.parts.kind == gedcomx::DateKind::After);
+	CHECK(same(after.parts.start, 2025, 9, 22));
+}
+
+TEST_CASE("Dates that cannot be converted are relabeled or refused") {
+	const auto persian = gedcomx::convertCalendar(regular(1900, 5, 5), "Persian");
+	CHECK(persian.change == gedcomx::CalendarChange::Relabeled);
+	CHECK(same(persian.parts.start, 1900, 5, 5));
+
+	CHECK(gedcomx::convertCalendar(regular(1900, 4, 31), "Julian").change == gedcomx::CalendarChange::Relabeled);
+
+	const auto tooEarly = gedcomx::convertCalendar(regular(-4000, 1, 1), "Hebrew");
+	CHECK(tooEarly.change == gedcomx::CalendarChange::OutOfRange);
+	CHECK(tooEarly.parts.calendar.empty());
+}

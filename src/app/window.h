@@ -703,6 +703,7 @@ private:
 	bool showDateEditor_ = false;
 	int dateKindIndex_ = 0;  // same order as gedcomx::DateKind
 	int dateCalendarIndex_ = 0;
+	std::string dateCalendarNote_;  // said under the Calendar box after a conversion
 	int dateQualityIndex_ = 0;
 	gedcomx::SimpleDate dateStart_;
 	gedcomx::SimpleDate dateStop_;
@@ -711,6 +712,7 @@ private:
 	void openDateEditor(DateEditorTarget target, const gedcomx::Date& initial);
 	std::optional<gedcomx::Date> renderDateEditor(DateEditorTarget target);  // the new date on the frame OK is pressed
 	gedcomx::DateParts dateEditorParts() const;
+	void convertDateEditorCalendar(int previousCalendar);
 
 	// --- Place List and Place Editor ---
 	enum class PlaceEditorOwner { None, App, List, Person, Relationship, Event };

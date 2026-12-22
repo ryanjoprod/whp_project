@@ -32,6 +32,27 @@ namespace gedcomx {
 	// nullopt for anything else, or when there is no year.
 	std::optional<long long> julianDayNumber(const SimpleDate& date, const std::string& calendar);
 
+	// The reverse of julianDayNumber, for Gregorian, Julian and Hebrew; nullopt for other calendars and for days
+	// before the calendar can express them.
+	std::optional<SimpleDate> fromJulianDayNumber(long long jdn, const std::string& calendar);
+
+	enum class CalendarChange {
+		Relabeled,  // only the calendar name changed; the numbers are as they were
+		Converted,  // the same day(s), written in the new calendar
+		Widened,  // converted, and a partial date was turned into the first and/or last day of its period
+		OutOfRange  // the new calendar cannot express the date, so nothing changed
+	};
+
+	struct CalendarConversion {
+		DateParts parts;
+		CalendarChange change = CalendarChange::Relabeled;
+	};
+
+	// The date rewritten in another calendar (issue #44). A Regular date with only a year, or a month and a year,
+	// becomes a Range. Before and About use the first day of a partial period, After uses the last.
+	// Text-only, empty and invalid dates, and calendars without a day number, are only relabeled.
+	CalendarConversion convertCalendar(const DateParts& parts, const std::string& calendar);
+
 	std::string displayText(const DateParts& parts);
 	std::string formalDate(const DateParts& parts);
 

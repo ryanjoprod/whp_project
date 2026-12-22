@@ -67,6 +67,7 @@ void Window::openDateEditor(DateEditorTarget target, const gedcomx::Date& initia
 		if (parts.quality == kDateQualityValues[i])
 			dateQualityIndex_ = i;
 
+	dateCalendarNote_.clear();
 	dateTextBuffer_[0] = '\0';
 	whp::copyToBuffer(dateTextBuffer_, parts.text.c_str());
 }
@@ -80,6 +81,33 @@ gedcomx::DateParts Window::dateEditorParts() const {
 	p.stop = dateStop_;
 	p.text = dateTextBuffer_;
 	return p;
+}
+
+// The Calendar box changed: rewrite the numbers so they still mean the same day(s). Runs before the month
+// boxes are drawn, because Hebrew month numbers differ from the Gregorian ones.
+void Window::convertDateEditorCalendar(int previousCalendar) {
+	gedcomx::DateParts parts = dateEditorParts();
+	const std::string calendar = parts.calendar;
+	parts.calendar = previousCalendar == 0 ? "" : kDateCalendars[previousCalendar];
+
+	const gedcomx::CalendarConversion converted = gedcomx::convertCalendar(parts, calendar);
+	dateCalendarNote_.clear();
+	if (converted.change == gedcomx::CalendarChange::OutOfRange) {
+		dateCalendarNote_ = std::string("The ") + kDateCalendars[dateCalendarIndex_] + " calendar cannot express a date this early.";
+		dateCalendarIndex_ = previousCalendar;
+		return;
+	}
+	if (converted.change == gedcomx::CalendarChange::Relabeled) return;
+
+	if (converted.change == gedcomx::CalendarChange::Widened) {
+		const bool isRange = converted.parts.kind == gedcomx::DateKind::Range || converted.parts.kind == gedcomx::DateKind::Span;
+		dateCalendarNote_ = isRange
+			? "Converted to a range: a partial date covers different days in another calendar."
+			: "Converted to one day: a partial date covers different days in another calendar.";
+	}
+	dateKindIndex_ = (int)converted.parts.kind;
+	dateStart_ = converted.parts.start;
+	dateStop_ = converted.parts.stop;
 }
 
 std::optional<gedcomx::Date> Window::renderDateEditor(DateEditorTarget target) {
@@ -96,7 +124,11 @@ std::optional<gedcomx::Date> Window::renderDateEditor(DateEditorTarget target) {
 		ImGui::SetNextItemWidth(220.0f);
 		ImGui::Combo("Quality", &dateQualityIndex_, kDateQualities, IM_ARRAYSIZE(kDateQualities));
 		ImGui::SetNextItemWidth(220.0f);
-		ImGui::Combo("Calendar", &dateCalendarIndex_, kDateCalendars, IM_ARRAYSIZE(kDateCalendars));
+		const int previousCalendar = dateCalendarIndex_;
+		if (ImGui::Combo("Calendar", &dateCalendarIndex_, kDateCalendars, IM_ARRAYSIZE(kDateCalendars))
+			&& dateCalendarIndex_ != previousCalendar)
+			convertDateEditorCalendar(previousCalendar);
+		if (!dateCalendarNote_.empty()) ImGui::TextDisabled("%s", dateCalendarNote_.c_str());
 
 		const auto kind = (gedcomx::DateKind)dateKindIndex_;
 		const bool textOnly = kind == gedcomx::DateKind::TextOnly;
