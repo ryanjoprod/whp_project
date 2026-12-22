@@ -172,6 +172,31 @@ namespace gedcomx {
 			return "";
 		}
 
+    bool hasDayNumber(const std::string& calendar) {
+      return isGregorian(calendar) || isJulian(calendar) || isHebrew(calendar);
+    }
+
+    bool isPartial(const SimpleDate& d) { return (d.month == 0 || d.day == 0); }
+
+    SimpleDate firstDayOf(SimpleDate d) {
+      if (d.month == 0) d.month = 1;
+      if (d.day == 0) d.day = 1;
+      return d;
+    }
+
+    SimpleDate lastDayOf(SimpleDate d, const std::string& calendar) {
+      const bool hebrew = isHebrew(calendar);
+      if (d.month == 0) d.month = hebrew ? 13 : 12;
+      if (d.day == 0) d.day = hebrew ? hebrewDaysInMonth(d.year, d.month) : daysInMonth(d.year, d.month, calendar);
+      return d;
+    }
+
+    std::optional<SimpleDate> convertDay(const SimpleDate& d, const std::string& from, const std::string& to) {
+      const auto jdn = julianDayNumber(d, from);
+      if (!jdn) return std::nullopt;
+      return fromJulianDayNumber(*jdn, to);
+    }
+
 		bool before(const SimpleDate& a, const SimpleDate& b) {
 			if (a.year != b.year)
 				return a.year < b.year;
@@ -217,6 +242,79 @@ namespace gedcomx {
 
 		return jdn;
 	}
+
+  std::optional<SimpleDate> fromJulianDayNumber(long long jdn, const std::string& calendar) {
+    if (isHebrew(calendar)) {
+      const auto h = hebrewFromJdn(jdn);
+      if (!h) return std::nullopt;
+      return SimpleDate{ h->year, h->month, h->day };
+    }
+    if (!isGregorian(calendar) && !isJulian(calendar)) return std::nullopt;
+
+    long long centuries = 0;
+    long long c = jdn + 32082;
+    if (isGregorian(calendar)) {
+      const long long a = jdn + 32044;
+      if (a < 0) return std::nullopt;
+      centuries = (4 * a + 3) / 146097;  // 146097 days in 400 years
+      c = a - 146097 * centuries / 4;
+    }
+    if (c < 0) return std::nullopt;
+
+    const long long d = (4 * c + 3) / 1461;  // 1461 days in 4 years
+    const long long e = c - 1461 * d / 4;
+    const long long m = (5 * e + 2) / 153;  // 153 days in Mar-Jul
+    const long long year = 100 * centuries + d - 4800 + m / 10;  // 0 is 1 BC
+    if (year < -4700) return std::nullopt;  // julianDayNumber could not take it back
+
+    SimpleDate date;
+    date.year = static_cast<int>(year <= 0 ? year - 1 : year);
+    date.month = static_cast<int>(m + 3 - 12 * (m / 10));
+    date.day = static_cast<int>(e - (153 * m + 2) / 5 + 1);
+    return date;
+  }
+
+  CalendarConversion convertCalendar(const DateParts& parts, const std::string& calendar) {
+    CalendarConversion result{ parts, CalendarChange::Relabeled };
+    result.parts.calendar = calendar;
+
+    const bool same = parts.calendar == calendar || (isGregorian(parts.calendar) && isGregorian(calendar));
+    if (same || !hasDayNumber(parts.calendar) || !hasDayNumber(calendar)) return result;
+    if (parts.kind == DateKind::TextOnly || isEmptySimple(parts.start)) return result;
+    if (!validateDateParts(parts).empty()) return result;
+
+    const bool twoDates = parts.kind == DateKind::Range || parts.kind == DateKind::Span;
+    const bool widened = isPartial(parts.start) || (twoDates && isPartial(parts.stop));
+
+    SimpleDate start = parts.start;
+    SimpleDate stop = parts.stop;
+    if (twoDates) {
+      start = firstDayOf(start);
+      stop = lastDayOf(stop, parts.calendar);
+    }
+    else if (parts.kind == DateKind::Regular && widened) {
+      stop = lastDayOf(start, parts.calendar);
+      start = firstDayOf(start);
+      result.parts.kind = DateKind::Range;
+    }
+    else if (parts.kind == DateKind::After) {
+      start = lastDayOf(start, parts.calendar);
+    }
+    else {
+      start = firstDayOf(start);
+    }
+    const bool hasStop = result.parts.kind == DateKind::Range || result.parts.kind == DateKind::Span;
+
+    const auto newStart = convertDay(start, parts.calendar, calendar);
+    const auto newStop = hasStop ? convertDay(stop, parts.calendar, calendar) : std::optional<SimpleDate>(SimpleDate());
+    if (!newStart || !newStop) return { parts, CalendarChange::OutOfRange };
+
+    result.parts.start = *newStart;
+    result.parts.stop = *newStop;
+    result.change = widened ? CalendarChange::Widened : CalendarChange::Converted;
+
+    return result;
+  }
 
 	std::string displayText(const DateParts& parts) {
 		if (parts.kind == DateKind::TextOnly) return parts.text;

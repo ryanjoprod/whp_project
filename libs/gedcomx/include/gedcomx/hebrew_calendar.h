@@ -16,4 +16,13 @@ namespace gedcomx {
 
 	// Julian Day Number of a day. Missing month or day (0) count as 1. nullopt for year < 1 or an impossible date.
 	std::optional<long long> hebrewToJdn(int year, int month, int day);
+
+  struct HebrewDate {
+    int year = 0;
+    int month = 0;
+    int day = 0;
+  };
+
+  // nullopt for a day before 1 Tishrei of year 1
+  std::optional<HebrewDate> hebrewFromJdn(long long jdn);
 }

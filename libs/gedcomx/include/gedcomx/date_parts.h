@@ -32,6 +32,18 @@ namespace gedcomx {
 	// nullopt for anything else, or when there is no year.
 	std::optional<long long> julianDayNumber(const SimpleDate& date, const std::string& calendar);
 
+  // nullopt for other calendars, and for days the calenar cannot express
+  std::optional<SimpleDate> fromJulianDayNumber(long long jdn, const std::string& calendar);
+
+  enum class CalendarChange { Relabeled, Converted, Widened, OutOfRange };
+
+  struct CalendarConversion {
+    DateParts parts;
+    CalendarChange change = CalendarChange::Relabeled;
+  };
+
+  CalendarConversion convertCalendar(const DateParts& parts, const std::string& calendar);
+
 	std::string displayText(const DateParts& parts);
 	std::string formalDate(const DateParts& parts);
 

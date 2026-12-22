@@ -74,4 +74,21 @@ namespace gedcomx {
 			jdn += hebrewDaysInMonth(year, earlier);  // a month that does not exist counts 0 days
 		return jdn + d - 1;
 	}
+
+  std::optional<HebrewDate> hebrewFromJdn(long long jdn) {
+    if (jdn < newYear(1)) return std::nullopt;
+
+    // Guess the year from its average length, then correct
+    int year = static_cast<int>((jdn - newYear(1)) * 100 / 36525) + 1;
+    while (year > 1 && newYear(year) > jdn) --year;
+    while (newYear(year + 1) <= jdn) ++year;
+
+    int day = static_cast<int>(jdn - newYear(year)) + 1;
+    int month = 1;
+    while (day > hebrewDaysInMonth(year, month)) {
+      day -= hebrewDaysInMonth(year, month);
+      ++month;
+    }
+    return HebrewDate{ year, month, day };
+  }
 }

@@ -707,10 +707,12 @@ private:
 	gedcomx::SimpleDate dateStart_;
 	gedcomx::SimpleDate dateStop_;
 	char dateTextBuffer_[256] = "";
+  std::string dateCalendarNote_;  // shown under the Calendar box
 
 	void openDateEditor(DateEditorTarget target, const gedcomx::Date& initial);
 	std::optional<gedcomx::Date> renderDateEditor(DateEditorTarget target);  // the new date on the frame OK is pressed
 	gedcomx::DateParts dateEditorParts() const;
+  void convertDateEditorCalendar(int previousCalendar);
 
 	// --- Place List and Place Editor ---
 	enum class PlaceEditorOwner { None, App, List, Person, Relationship, Event };

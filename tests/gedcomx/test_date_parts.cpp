@@ -15,6 +15,10 @@ namespace {
 		p.calendar = "Hebrew";
 		return p;
 	}
+
+  bool same(const gedcomx::SimpleDate& d, int y, int m, int day) {
+    return d.year == y && d.month == m && d.day == day;
+  }
 }
 
 TEST_CASE("Julian Day Number match know values") {
@@ -294,4 +298,36 @@ TEST_CASE("A Hebrew date gets a sort value, a bare year sorts as the new year") 
 	const auto later = gedcomx::toDate(hebrew(5785, 8, 15));
 	REQUIRE(later.sortValue.has_value());
 	CHECK(*later.sortValue > *year.sortValue);
+}
+
+TEST_CASE("A full date converts to the same day and back") {
+  const auto g = gedcomx::convertCalendar(hebrew(5785, 1, 1), "");
+  CHECK(same(g.parts.start, 2024, 10, 3));
+  CHECK(same(gedcomx::convertCalendar(g.parts, "Hebrew").parts.start, 5785, 1, 1));
+}
+
+TEST_CASE("Day numbers round trip in all three calendars") {
+  for (const char* calendar : { "Gregorian", "Julian", "Hebrew" }) {
+    for (long long jdn = 2450000; jdn < 2453000; ++jdn) {
+      const auto date = gedcomx::fromJulianDayNumber(jdn, calendar);
+      REQUIRE(date.has_value());
+      REQUIRE(gedcomx::julianDayNumber(*date, calendar) == jdn);
+    }
+  }
+}
+
+TEST_CASE("A partial year becomes a Range; After uses the last day") {
+  const auto year = gedcomx::convertCalendar(hebrew(5785), "");
+  CHECK(year.parts.kind == gedcomx::DateKind::Range);
+  CHECK(same(year.parts.start, 2024, 10, 3));
+  CHECK(same(year.parts.stop, 2025, 9, 22));
+
+  auto after = hebrew(5785);
+  after.kind = gedcomx::DateKind::After;
+  CHECK(same(gedcomx::convertCalendar(after, "").parts.start, 2025, 9, 22));
+}
+
+TEST_CASE("A date before the Hebrew calendar is refused") {
+  const auto early = gedcomx::convertCalendar(regular(-4000, 1, 1), "Hebrew");
+  CHECK(early.change == gedcomx::CalendarChange::OutOfRange);
 }
