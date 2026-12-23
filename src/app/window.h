@@ -27,7 +27,7 @@
 #include "gedcomx/parent_child.h"
 #include "gedcomx/citation.h"
 #include "gedcomx/date_parts.h"
-#include "gedcomx/place_logic.h"
+#include "place_logic.h"
 #include "gedcomx/event.h"
 #include "tree_layout.h"
 #include "type_choices.h"
@@ -718,7 +718,7 @@ private:
 	enum class PlaceEditorOwner { None, App, List, Person, Relationship, Event };
 
 	std::vector<gedcomx::PlaceDescription> knownPlaces_;  // pushed by App
-	gedcomx::PlaceIndex placeIndex_;  // points into knownPlaces_; rebuilt whenever that changes
+	whp::PlaceIndex placeIndex_;  // points into knownPlaces_; rebuilt whenever that changes
 	std::vector<std::pair<std::string, std::string>> placePickList_;  // (title, id), sorted by title
 	std::map<std::string, std::vector<std::string>> customTypes_;  // category -> values, pushed by App
 	std::vector<std::pair<std::string, std::string>> pendingCustomTypeSaves_;  // (category, value) for App to save

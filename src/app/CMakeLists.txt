@@ -33,6 +33,7 @@ add_executable(app WIN32
 	name_form.cpp
   tree_layout.cpp
   type_choices.cpp
+  place_logic.cpp
 )
 
 target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared whp_imgui)

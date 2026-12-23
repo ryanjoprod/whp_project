@@ -24,11 +24,11 @@ namespace {
 
 void Window::setKnownPlaces(const std::vector<gedcomx::PlaceDescription>& places) {
 	knownPlaces_ = places;
-	placeIndex_ = gedcomx::indexPlaces(knownPlaces_);
+	placeIndex_ = whp::indexPlaces(knownPlaces_);
 
 	placePickList_.clear();
 	for (const auto& p : knownPlaces_)
-		placePickList_.emplace_back(gedcomx::placeTitle(p, placeIndex_), p.id);
+		placePickList_.emplace_back(whp::placeTitle(p, placeIndex_), p.id);
 	std::sort(placePickList_.begin(), placePickList_.end(),
 		[](const auto& a, const auto& b) {
 			return lowered(a.first) < lowered(b.first);
@@ -43,7 +43,7 @@ std::optional<gedcomx::PlaceDescription> Window::consumePlaceSave() {
 
 std::string Window::placeTitleById(const std::string& id) const {
 	auto it = placeIndex_.find(id);
-	return it == placeIndex_.end() ? id + " (missing)" : gedcomx::placeTitle(*it->second, placeIndex_);
+	return it == placeIndex_.end() ? id + " (missing)" : whp::placeTitle(*it->second, placeIndex_);
 }
 
 // --- Open and collect ---
@@ -57,8 +57,8 @@ void Window::openPlaceEditor(PlaceEditorOwner owner, const gedcomx::PlaceDescrip
 
 	copyText(placeTypeBuffer_, sizeof(placeTypeBuffer_), workingPlace_.type);
 	copyText(placeCodeBuffer_, sizeof(placeCodeBuffer_), workingPlace_.code);
-	copyText(placeLatBuffer_, sizeof(placeLatBuffer_), workingPlace_.latitude ? gedcomx::formatCoordinate(*workingPlace_.latitude) : "");
-	copyText(placeLonBuffer_, sizeof(placeLonBuffer_), workingPlace_.longitude ? gedcomx::formatCoordinate(*workingPlace_.longitude) : "");
+	copyText(placeLatBuffer_, sizeof(placeLatBuffer_), workingPlace_.latitude ? whp::formatCoordinate(*workingPlace_.latitude) : "");
+	copyText(placeLonBuffer_, sizeof(placeLonBuffer_), workingPlace_.longitude ? whp::formatCoordinate(*workingPlace_.longitude) : "");
 
 	placeNames_.clear();
 	for (const auto& n : workingPlace_.names) {
@@ -93,7 +93,7 @@ void Window::openPlaceEditor(PlaceEditorOwner owner, const gedcomx::PlaceDescrip
 
 	placeParentExcluded_.clear();
 	if (!workingPlace_.id.empty()) {
-		placeParentExcluded_ = gedcomx::placeDescendants(workingPlace_.id, knownPlaces_);
+		placeParentExcluded_ = whp::placeDescendants(workingPlace_.id, knownPlaces_);
 		placeParentExcluded_.insert(workingPlace_.id);
 	}
 	placeParentFilterBuffer_[0] = '\0';
@@ -107,8 +107,8 @@ std::string Window::collectPlace(gedcomx::PlaceDescription& out) const {
 	out.type = builtInType.empty() ? typedType : builtInType;  // "country" becomes Country
 	out.code = placeCodeBuffer_;
 
-	if (std::string e = gedcomx::parseCoordinate(placeLatBuffer_, 90.0, out.latitude); !e.empty()) return "Latitude: " + e;
-	if (std::string e = gedcomx::parseCoordinate(placeLonBuffer_, 180.0, out.longitude); !e.empty()) return "Longitude: " + e;
+	if (std::string e = whp::parseCoordinate(placeLatBuffer_, 90.0, out.latitude); !e.empty()) return "Latitude: " + e;
+	if (std::string e = whp::parseCoordinate(placeLonBuffer_, 180.0, out.longitude); !e.empty()) return "Longitude: " + e;
 
 	out.names.clear();
 	for (const auto& row : placeNames_) {
@@ -127,7 +127,7 @@ std::string Window::collectPlace(gedcomx::PlaceDescription& out) const {
 	}
 
 	out.conclusion.notes = collectNotes(placeNotes_);
-	return gedcomx::validatePlace(out);
+	return whp::validatePlace(out);
 }
 
 // A combo that picks a place by title, with a filter. Returns true on the frame a place is picked
@@ -204,8 +204,8 @@ void Window::renderPlaceLocationTab() {
 	ImGui::InputText("Code", placeCodeBuffer_, sizeof(placeCodeBuffer_));
 
 	std::optional<double> unused;
-	const std::string latError = gedcomx::parseCoordinate(placeLatBuffer_, 90.0, unused);
-	const std::string lonError = gedcomx::parseCoordinate(placeLonBuffer_, 180.0, unused);
+	const std::string latError = whp::parseCoordinate(placeLatBuffer_, 90.0, unused);
+	const std::string lonError = whp::parseCoordinate(placeLonBuffer_, 180.0, unused);
 
 	ImGui::SetNextItemWidth(200.0f);
 	ImGui::InputText("Latitude", placeLatBuffer_, sizeof(placeLatBuffer_));
@@ -286,7 +286,7 @@ void Window::renderPlaceEditor(PlaceEditorOwner owner, const std::vector<gedcomx
 		gedcomx::PlaceDescription preview;
 		const std::string error = collectPlace(preview);
 
-		ImGui::TextUnformatted(gedcomx::placeTitle(preview, placeIndex_).c_str());
+		ImGui::TextUnformatted(whp::placeTitle(preview, placeIndex_).c_str());
 		ImGui::Separator();
 
 		if (ImGui::BeginTabBar("PlaceEditorTab")) {

@@ -8,7 +8,9 @@
 
 #include "gedcomx/place_description.h"
 
-namespace gedcomx {
+namespace whp {
+  using gedcomx::PlaceDescription;
+
 	using PlaceIndex = std::unordered_map<std::string, const PlaceDescription*>;
 
 	PlaceIndex indexPlaces(const std::vector<PlaceDescription>& places);

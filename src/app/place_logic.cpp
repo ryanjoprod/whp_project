@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "gedcomx/place_logic.h"
+#include "place_logic.h"
 
 namespace {
 	std::string trimmed(const std::string& s) {
@@ -13,7 +13,7 @@ namespace {
 	}
 }
 
-namespace gedcomx {
+namespace whp {
 	PlaceIndex indexPlaces(const std::vector<PlaceDescription>& places) {
 		PlaceIndex index;
 		for (const auto& p : places)
