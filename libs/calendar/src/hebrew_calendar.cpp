@@ -1,6 +1,6 @@
-#include "gedcomx/hebrew_calendar.h"
+#include "calendar/hebrew_calendar.h"
 
-namespace gedcomx {
+namespace cal {
 	namespace {
 		// Days from the start of the calendar to the day of the year would begin on, before	the length corrections
 		// (the molad of Tishrei, with the weekday postponement).
@@ -75,7 +75,7 @@ namespace gedcomx {
 		return jdn + d - 1;
 	}
 
-  std::optional<HebrewDate> hebrewFromJdn(long long jdn) {
+  std::optional<SimpleDate> hebrewFromJdn(long long jdn) {
     if (jdn < newYear(1)) return std::nullopt;
 
     // Guess the year from its average length, then correct
@@ -89,6 +89,6 @@ namespace gedcomx {
       day -= hebrewDaysInMonth(year, month);
       ++month;
     }
-    return HebrewDate{ year, month, day };
+    return SimpleDate{ year, month, day };
   }
 }

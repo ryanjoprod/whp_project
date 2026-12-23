@@ -1,4 +1,5 @@
 #include "calendar/calendar.h"
+#include "calendar/hebrew_calendar.h"
 
 namespace cal {
   namespace {
@@ -106,14 +107,33 @@ namespace cal {
         daysLeft = jdn + 32082;
       }
     };
+
+    class HebrewCalendar : public Calendar {
+    public:
+      int monthsInYear(int) const override { return 13; }
+      const char* monthName(int year, int month) const override {
+        return hebrewMonthName(year, month);
+      }
+      int daysInMonth(int year, int month) const override {
+        return hebrewDaysInMonth(year, month);
+      }
+      std::optional<long long> toJdn(const SimpleDate& d) const override {
+        return hebrewToJdn(d.year, d.month, d.day);
+      }
+      std::optional<SimpleDate> fromJdn(long long jdn) const override {
+        return hebrewFromJdn(jdn);
+      }
+    };
   }
 
   const Calendar* calendarFor(const std::string& name) {
     static const GregorianCalendar gregorian;
     static const JulianCalendar julian;
+    static const HebrewCalendar hebrew;
 
     if (name.empty() || name == "Gregorian") return &gregorian;
     if (name == "Julian") return &julian;
+    if (name == "Hebrew") return &hebrew;
 
     return nullptr;
   }

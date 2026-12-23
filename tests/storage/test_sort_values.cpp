@@ -3,7 +3,7 @@
 #include "test_helpers.h"
 #include "storage/database.h"
 #include "gedcomx/date_parts.h"
-#include "gedcomx/hebrew_calendar.h"
+#include "calendar/hebrew_calendar.h"
 #include "gedcomx/person.h"
 
 namespace {
@@ -43,7 +43,7 @@ TEST_CASE("fillMissingSortValues gives a stored Hebrew date its sort value") {
 
 	const auto value = storedSortValue(db);
 	REQUIRE(value.has_value());
-	CHECK(*value == *gedcomx::hebrewToJdn(5785, 1, 1));
+	CHECK(*value == *cal::hebrewToJdn(5785, 1, 1));
 	CHECK(db.loadPerson("S1:P1")->facts[0].date.original == "AM 5785 (Hebrew)");  // only the sort value changes
 }
 

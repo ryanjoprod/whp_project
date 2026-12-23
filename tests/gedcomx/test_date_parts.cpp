@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "gedcomx/date_parts.h"
-#include "gedcomx/hebrew_calendar.h"
+#include "calendar/hebrew_calendar.h"
 
 namespace {
 	gedcomx::DateParts regular(int y, int m = 0, int d = 0) {
@@ -262,7 +262,7 @@ TEST_CASE("A Hebrew date keeps its calendar and formal form through toDate and f
 	CHECK(d.formal == "+5625-05-10");
 	CHECK(d.calendar == "Hebrew");
 	REQUIRE(d.sortValue.has_value());
-	CHECK(*d.sortValue == *gedcomx::hebrewToJdn(5625, 5, 10));
+	CHECK(*d.sortValue == *cal::hebrewToJdn(5625, 5, 10));
 
 	const auto back = gedcomx::fromDate(d);
 	CHECK(back.calendar == "Hebrew");
@@ -294,7 +294,7 @@ TEST_CASE("Hebrew dates are checked against the Hebrew calendar") {
 TEST_CASE("A Hebrew date gets a sort value, a bare year sorts as the new year") {
 	const auto year = gedcomx::toDate(hebrew(5785));
 	REQUIRE(year.sortValue.has_value());
-	CHECK(*year.sortValue == *gedcomx::hebrewToJdn(5785, 1, 1));
+	CHECK(*year.sortValue == *cal::hebrewToJdn(5785, 1, 1));
 	const auto later = gedcomx::toDate(hebrew(5785, 8, 15));
 	REQUIRE(later.sortValue.has_value());
 	CHECK(*later.sortValue > *year.sortValue);

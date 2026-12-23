@@ -2,7 +2,7 @@
 
 #include "window.h"
 
-#include "gedcomx/hebrew_calendar.h"
+#include "calendar/hebrew_calendar.h"
 
 namespace {
 	const char* const kDateCalendars[] = { "Gregorian", "Julian", "Hebrew", "French Republican", "Persian", "Islamic", "Swedish" };
@@ -19,14 +19,14 @@ namespace {
 		ImGui::InputInt("Day", &d.day, 0, 0);
 		ImGui::SameLine();
 		if (hebrew) {
-			const std::string current = d.month == 0 ? "(none)" : (d.month >= 1 && d.month <= 13 ? gedcomx::hebrewMonthName(d.year, d.month) : "?");
+			const std::string current = d.month == 0 ? "(none)" : (d.month >= 1 && d.month <= 13 ? cal::hebrewMonthName(d.year, d.month) : "?");
 			ImGui::SetNextItemWidth(130.0f);
 			if (ImGui::BeginCombo("Month", current.c_str())) {
 				if (ImGui::Selectable("(none)", d.month == 0)) d.month = 0;
 				for (int m = 1; m <= 13; ++m) {
-					const bool exists = d.year < 1 || gedcomx::hebrewDaysInMonth(d.year, m) != 0;
+					const bool exists = d.year < 1 || cal::hebrewDaysInMonth(d.year, m) != 0;
 					ImGui::BeginDisabled(!exists);
-					if (ImGui::Selectable(gedcomx::hebrewMonthName(d.year, m), d.month == m)) d.month = m;
+					if (ImGui::Selectable(cal::hebrewMonthName(d.year, m), d.month == m)) d.month = m;
 					ImGui::EndDisabled();
 				}
 				ImGui::EndCombo();

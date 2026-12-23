@@ -2,7 +2,9 @@
 
 #include <optional>
 
-namespace gedcomx {
+#include "simple_date.h"
+
+namespace cal {
 	// The Hebrew calendar (the standard fixed arithmetic calendar). Months are numbered from Tishrei, so the
 	// number order is the order in the year. The number always means the same month:
 	//   1 Tishrei  2 Cheshvan  3 Kislev  4 Tevet  5 Shevat  6 Adar I (leap years only)
@@ -17,12 +19,6 @@ namespace gedcomx {
 	// Julian Day Number of a day. Missing month or day (0) count as 1. nullopt for year < 1 or an impossible date.
 	std::optional<long long> hebrewToJdn(int year, int month, int day);
 
-  struct HebrewDate {
-    int year = 0;
-    int month = 0;
-    int day = 0;
-  };
-
   // nullopt for a day before 1 Tishrei of year 1
-  std::optional<HebrewDate> hebrewFromJdn(long long jdn);
+  std::optional<SimpleDate> hebrewFromJdn(long long jdn);
 }
