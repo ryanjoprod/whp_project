@@ -318,11 +318,11 @@ void Window::renderChildrenEditorBody(const gedcomx::Person* parent1, const gedc
     }
 }
 
-std::vector<gedcomx::ChildLinkInput> Window::collectChildInputs(int slotCount, std::vector<gedcomx::Person>& newPersons) const {
-    std::vector<gedcomx::ChildLinkInput> inputs;
+std::vector<whp::ChildLinkInput> Window::collectChildInputs(int slotCount, std::vector<gedcomx::Person>& newPersons) const {
+    std::vector<whp::ChildLinkInput> inputs;
     int position = 0;
     for (const auto& c : stagedChildren_) {
-        gedcomx::ChildLinkInput in;
+        whp::ChildLinkInput in;
         in.childId = storage::stripRowKeyPrefix(c.person.id, relationshipSourceId_);
         in.order = ++position;
         if (c.isNew) {
@@ -562,7 +562,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
 
             auto inputs = collectChildInputs(2, out.newPersons);
 
-            auto plan = gedcomx::planChildLinks(p1, p2, inputs, removedChildLinks_,
+            auto plan = whp::planChildLinks(p1, p2, inputs, removedChildLinks_,
                 [] { return idgen::generateLocalId("R_"); });
             out.childLinks = std::move(plan.save);
             out.deleteLinksIds = std::move(plan.deleteIds);
@@ -662,7 +662,7 @@ void Window::renderChildrenEditor(const std::vector<gedcomx::SourceDescription>&
 
             const std::string parentId = storage::stripRowKeyPrefix(soloParent_.id, relationshipSourceId_);
             auto inputs = collectChildInputs(1, out.newPersons);
-            auto plan = gedcomx::planChildLinks(parentId, "", inputs, removedChildLinks_,
+            auto plan = whp::planChildLinks(parentId, "", inputs, removedChildLinks_,
                 [] { return idgen::generateLocalId("R_"); });
             out.childLinks = std::move(plan.save);
             out.deleteLinksIds = std::move(plan.deleteIds);

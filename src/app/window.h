@@ -37,6 +37,7 @@
 #include "app_settings.h"
 #include "window_state.h"
 #include "text_format.h"
+#include "child_link_plan.h"
 
 inline std::string lowered(std::string s) {
 	std::transform(s.begin(), s.end(), s.begin(),
@@ -653,7 +654,7 @@ private:
 	gedcomx::Person soloParent_;
 	void renderChildrenEditor(const std::vector<gedcomx::SourceDescription>& knownSources);
 	void renderChildrenEditorBody(const gedcomx::Person* parent1, const gedcomx::Person* person2);  // parent2 may be null
-	std::vector<gedcomx::ChildLinkInput> collectChildInputs(int slotCount, std::vector<gedcomx::Person>& newPersons) const;
+	std::vector<whp::ChildLinkInput> collectChildInputs(int slotCount, std::vector<gedcomx::Person>& newPersons) const;
 
 	bool fillChildOrderRequested_ = false;
 	bool fillSortValuesRequested_ = false;
