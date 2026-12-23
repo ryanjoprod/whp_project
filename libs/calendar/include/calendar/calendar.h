@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "calendar/simple_date.h"
 
@@ -19,4 +20,6 @@ namespace cal {
 
   // "" means Gregorian. nullptr for a claendar with no class yet.
   const Calendar* calendarFor(const std::string& name);
+  // Every calendar the editor offers, Gregorian first. Some have no class yet.
+  const std::vector<const char*>& calendarNames();
 }
