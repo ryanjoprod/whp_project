@@ -299,11 +299,11 @@ void Window::renderCustomTypeList() {
 
 		int total = 0;
 		if (ImGui::BeginChild("##customTypeRows", ImVec2(0.0f, -(ImGui::GetFrameHeightWithSpacing() + 4.0f)))) {
-			for (const auto& category : gedcomx::customTypeCategories()) {
+			for (const auto& category : whp::customTypeCategories()) {
 				auto it = customTypes_.find(category);
 				if (it == customTypes_.end() || it->second.empty()) continue;
 
-				ImGui::SeparatorText(gedcomx::customTypeCategoryLabel(category).c_str());
+				ImGui::SeparatorText(whp::customTypeCategoryLabel(category).c_str());
 				const std::vector<std::string> values = it->second;  // a copy: Remove changes the real list
 				for (const std::string& value : values) {
 					ImGui::PushID((category + "|" + value).c_str());

@@ -344,7 +344,7 @@ std::vector<gedcomx::ChildLinkInput> Window::collectChildInputs(int slotCount, s
 
 void Window::renderRelationshipEditorFactsTab() {
     const std::vector<std::string> builtIns(std::begin(kRelFactTypes), std::end(kRelFactTypes));
-    const gedcomx::TypeChoices choices = typeChoicesFor("relationship_fact", builtIns);
+    const whp::TypeChoices choices = typeChoicesFor("relationship_fact", builtIns);
     if (relSelectedFactTypeIndex_ < 0 || relSelectedFactTypeIndex_ > choices.customEntryIndex())
         relSelectedFactTypeIndex_ = 0;  // the list can shrink (a type deleted later)
 
@@ -355,7 +355,7 @@ void Window::renderRelationshipEditorFactsTab() {
         ImGui::SameLine();
         if (ImGui::SmallButton("Edit")) {
             relEditingFactIndex_ = i;
-            relSelectedFactTypeIndex_ = gedcomx::indexOfType(choices, fact.type);
+            relSelectedFactTypeIndex_ = whp::indexOfType(choices, fact.type);
 
             whp::copyToBuffer(relFactTypeCustomBuffer_, fact.type.c_str());
             whp::copyToBuffer(relFactDateBuffer_, fact.date.original.c_str());
@@ -413,14 +413,14 @@ void Window::renderRelationshipEditorFactsTab() {
     ImGui::TextUnformatted("Linked place");
     ImGui::InputText("Value", relFactValueBuffer_, sizeof(relFactValueBuffer_));
 
-    const std::string customText = gedcomx::trimType(relFactTypeCustomBuffer_);
+    const std::string customText = whp::trimType(relFactTypeCustomBuffer_);
     bool noCustomType = isCustomType && customText.empty();
     ImGui::BeginDisabled(noCustomType);
     if (ImGui::Button(relEditingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
         gedcomx::Fact base = relEditingFactIndex_ >= 0 ? workingRelationship_.facts[relEditingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion 
         std::string chosenType = customText;
         if (isCustomType) {
-            const std::string builtIn = gedcomx::findBuiltIn(builtIns, customText);
+            const std::string builtIn = whp::findBuiltIn(builtIns, customText);
             if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
             else rememberCustomType("relationship_fact", customText);  // genuinely new: save it
         }

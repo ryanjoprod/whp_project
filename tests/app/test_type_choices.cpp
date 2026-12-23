@@ -4,11 +4,11 @@
 #include <vector>
 #include <set>
 
-#include "gedcomx/type_choices.h"
+#include "type_choices.h"
 
-using gedcomx::makeTypeChoices;
-using gedcomx::indexOfType;
-using gedcomx::trimType;
+using whp::makeTypeChoices;
+using whp::indexOfType;
+using whp::trimType;
 
 TEST_CASE("Choices list the built-ins, then the customs") {
 	const auto c = makeTypeChoices({ "Birth", "Death" }, { "Pilgrimage" });
@@ -51,39 +51,39 @@ TEST_CASE("trimType strips outer whitespace and keeps inner spaces") {
 
 TEST_CASE("findBuiltIn matches the short form and the full value, ignoring case") {
 	const std::vector<std::string> builtIns = { "http://gedcomx.org/Birth", "http://gedcomx.org/Death" };
-	CHECK(gedcomx::findBuiltIn(builtIns, "birth") == "http://gedcomx.org/Birth");
-	CHECK(gedcomx::findBuiltIn(builtIns, "DEATH") == "http://gedcomx.org/Death");
-	CHECK(gedcomx::findBuiltIn(builtIns, "http://gedcomx.org/Birth") == "http://gedcomx.org/Birth");
+	CHECK(whp::findBuiltIn(builtIns, "birth") == "http://gedcomx.org/Birth");
+	CHECK(whp::findBuiltIn(builtIns, "DEATH") == "http://gedcomx.org/Death");
+	CHECK(whp::findBuiltIn(builtIns, "http://gedcomx.org/Birth") == "http://gedcomx.org/Birth");
 }
 
 TEST_CASE("findBuiltIn returns nothin for a new type or blank text") {
 	const std::vector<std::string> builtIns = { "http://gedcomx.org/Birth" };
-	CHECK(gedcomx::findBuiltIn(builtIns, "Pilgrimage") == "");
-	CHECK(gedcomx::findBuiltIn(builtIns, "") == "");
+	CHECK(whp::findBuiltIn(builtIns, "Pilgrimage") == "");
+	CHECK(whp::findBuiltIn(builtIns, "") == "");
 }
 
 TEST_CASE("A custom that matches a built-in's short form is droppedfrom the choices") {
-	const auto c = gedcomx::makeTypeChoices({ "http://gedcomx.org/Birth" }, { "Birth", "Pilgrimage" });
+	const auto c = whp::makeTypeChoices({ "http://gedcomx.org/Birth" }, { "Birth", "Pilgrimage" });
 	const std::vector<std::string> expected = { "http://gedcomx.org/Birth", "Pilgrimage" };
 	CHECK(c.values == expected);
 }
 
 TEST_CASE("Category labels are readable, and an unknown category is shown as it is") {
-	CHECK(gedcomx::customTypeCategoryLabel("person_fact") == "Person facts");
-	CHECK(gedcomx::customTypeCategoryLabel("relationship_fact") == "Relationship facts");
-	CHECK(gedcomx::customTypeCategoryLabel("event") == "Events");
-	CHECK(gedcomx::customTypeCategoryLabel("event_role") == "Event roles");
-	CHECK(gedcomx::customTypeCategoryLabel("place") == "Places");
-	CHECK(gedcomx::customTypeCategoryLabel("mystery") == "mystery");
+	CHECK(whp::customTypeCategoryLabel("person_fact") == "Person facts");
+	CHECK(whp::customTypeCategoryLabel("relationship_fact") == "Relationship facts");
+	CHECK(whp::customTypeCategoryLabel("event") == "Events");
+	CHECK(whp::customTypeCategoryLabel("event_role") == "Event roles");
+	CHECK(whp::customTypeCategoryLabel("place") == "Places");
+	CHECK(whp::customTypeCategoryLabel("mystery") == "mystery");
 }
 
 TEST_CASE("Every listed category has a label of its own") {
-	for (const auto& c : gedcomx::customTypeCategories())
-		CHECK(gedcomx::customTypeCategoryLabel(c) != c);
+	for (const auto& c : whp::customTypeCategories())
+		CHECK(whp::customTypeCategoryLabel(c) != c);
 }
 
 TEST_CASE("The categories are listed without repeats") {
-	const auto& cats = gedcomx::customTypeCategories();
+	const auto& cats = whp::customTypeCategories();
 	const std::set<std::string> unique(cats.begin(), cats.end());
 	CHECK(unique.size() == cats.size());
 }

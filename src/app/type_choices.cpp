@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <cctype>
 
-#include "gedcomx/type_choices.h"
+#include "type_choices.h"
 
 namespace {
 	std::string lowered(std::string s) {
@@ -13,13 +13,13 @@ namespace {
 	}
 }
 
-namespace gedcomx {
+namespace whp {
 	TypeChoices makeTypeChoices(const std::vector<std::string>& builtIn, const std::vector<std::string>& custom) {
 		TypeChoices choices;
 		std::vector<std::string> seen;  // lowered copies, for the duplicate check
 
 		auto add = [&](const std::string& value) {
-			const std::string key = lowered(formatTypeUri(value));
+			const std::string key = lowered(gedcomx::formatTypeUri(value));
 			if (key.empty() || std::find(seen.begin(), seen.end(), key) != seen.end()) return;
 			seen.push_back(key);
 			choices.values.push_back(value);
@@ -48,7 +48,7 @@ namespace gedcomx {
 		const std::string key = lowered(text);
 		if (key.empty()) return "";
 		for (const auto& b : builtIn)
-			if (lowered(b) == key || lowered(formatTypeUri(b)) == key) return b;
+			if (lowered(b) == key || lowered(gedcomx::formatTypeUri(b)) == key) return b;
 		return "";
 	}
 

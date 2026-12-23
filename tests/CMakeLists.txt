@@ -15,6 +15,7 @@ add_executable(whp_tests
 	app/test_child_list.cpp
 	app/test_name_form.cpp
 	app/test_tree_layout.cpp
+	app/test_type_choices.cpp
 	${CMAKE_SOURCE_DIR}/src/app/window_state.cpp
 	${CMAKE_SOURCE_DIR}/src/app/relationship_style.cpp
 	${CMAKE_SOURCE_DIR}/src/app/node_shape.cpp
@@ -28,6 +29,7 @@ add_executable(whp_tests
 	${CMAKE_SOURCE_DIR}/src/app/child_list.cpp
 	${CMAKE_SOURCE_DIR}/src/app/name_form.cpp
   ${CMAKE_SOURCE_DIR}/src/app/tree_layout.cpp
+  ${CMAKE_SOURCE_DIR}/src/app/type_choices.cpp
 	animation/test_easing.cpp
 	animation/test_tween.cpp
 	gedcomx/test_person_parser.cpp
@@ -43,7 +45,6 @@ add_executable(whp_tests
 	gedcomx/test_date_parts.cpp
 	gedcomx/test_hebrew_calendar.cpp
 	gedcomx/test_place_logic.cpp
-	gedcomx/test_type_choices.cpp
 	storage/test_person_storage.cpp
 	storage/test_aggregate_storage.cpp
 	storage/test_relationship_storage.cpp

@@ -30,7 +30,7 @@
 #include "gedcomx/place_logic.h"
 #include "gedcomx/event.h"
 #include "tree_layout.h"
-#include "gedcomx/type_choices.h"
+#include "type_choices.h"
 
 #include "camera.h"
 #include "camera_move.h"
@@ -722,7 +722,7 @@ private:
 	std::vector<std::pair<std::string, std::string>> placePickList_;  // (title, id), sorted by title
 	std::map<std::string, std::vector<std::string>> customTypes_;  // category -> values, pushed by App
 	std::vector<std::pair<std::string, std::string>> pendingCustomTypeSaves_;  // (category, value) for App to save
-	gedcomx::TypeChoices typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const;
+	whp::TypeChoices typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const;
 	void rememberCustomType(const std::string& category, const std::string& value);
 	bool showCustomTypeList_ = false;
 	std::vector<std::pair<std::string, std::string>> pendingCustomTypeDeletes_;  // (category, value) for App to delete

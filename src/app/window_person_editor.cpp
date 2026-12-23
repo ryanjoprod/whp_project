@@ -6,7 +6,7 @@
 #include "text_format.h"
 #include "name_form.h"
 
-#include "gedcomx/type_choices.h"
+#include "type_choices.h"
 
 namespace {
 	const char* kFactTypes[] = {
@@ -23,14 +23,14 @@ namespace {
 	};
 }
 
-gedcomx::TypeChoices Window::typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const {
+whp::TypeChoices Window::typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const {
 	static const std::vector<std::string> none;
 	auto it = customTypes_.find(category);
-	return gedcomx::makeTypeChoices(builtIns, it != customTypes_.end() ? it->second : none);
+	return whp::makeTypeChoices(builtIns, it != customTypes_.end() ? it->second : none);
 }
 
 void Window::rememberCustomType(const std::string& category, const std::string& value) {
-	const std::string v = gedcomx::trimType(value);
+	const std::string v = whp::trimType(value);
 	if (v.empty()) return;
 	auto& list = customTypes_[category];
 	if (std::find(list.begin(), list.end(), v) != list.end()) return;  // already known
@@ -268,7 +268,7 @@ void Window::renderPersonEditorNamesTab() {
 
 void Window::renderPersonEditorFactsTab() {
 	const std::vector<std::string> builtIns(std::begin(kFactTypes), std::end(kFactTypes));
-	const gedcomx::TypeChoices choices = typeChoicesFor("person_fact", builtIns);
+	const whp::TypeChoices choices = typeChoicesFor("person_fact", builtIns);
 	if (selectedFactTypeIndex_ < 0 || selectedFactTypeIndex_ > choices.customEntryIndex())
 		selectedFactTypeIndex_ = 0;  // the list can shrink (a type deleted later)
 
@@ -279,7 +279,7 @@ void Window::renderPersonEditorFactsTab() {
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingFactIndex_ = i;
-			selectedFactTypeIndex_ = gedcomx::indexOfType(choices, fact.type);
+			selectedFactTypeIndex_ = whp::indexOfType(choices, fact.type);
 			whp::copyToBuffer(factTypeCustomBuffer_, fact.type.c_str());
 			whp::copyToBuffer(factDateBuffer_, fact.date.original.c_str());
 			whp::copyToBuffer(factPlaceBuffer_, fact.place.original.c_str());
@@ -336,14 +336,14 @@ void Window::renderPersonEditorFactsTab() {
 	ImGui::TextUnformatted("Linked place");
 	ImGui::InputText("Value", factValueBuffer_, sizeof(factValueBuffer_));
 
-	const std::string customText = gedcomx::trimType(factTypeCustomBuffer_);
+	const std::string customText = whp::trimType(factTypeCustomBuffer_);
 	const bool noCustomType = isCustomType && customText.empty();
 	ImGui::BeginDisabled(noCustomType);
 	if (ImGui::Button(editingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
 		gedcomx::Fact base = editingFactIndex_ >= 0 ? workingPerson_.facts[editingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion
 		std::string chosenType = customText;
 		if (isCustomType) {
-			const std::string builtIn = gedcomx::findBuiltIn(builtIns, customText);
+			const std::string builtIn = whp::findBuiltIn(builtIns, customText);
 			if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
 			else rememberCustomType("person_fact", customText);  // genuinely new: save it
 		}

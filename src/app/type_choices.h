@@ -5,7 +5,7 @@
 
 #include "gedcomx/fact.h"
 
-namespace gedcomx {
+namespace whp {
 	// What a type dropdown show: the built-in values, then the saved custom ones, then a last
 	// "Custom..." entry that means "type a new one".
 	struct TypeChoices {
