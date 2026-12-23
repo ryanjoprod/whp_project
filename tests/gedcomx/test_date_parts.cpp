@@ -266,9 +266,9 @@ TEST_CASE("Other calendars keep their label and plain text") {
   const std::string julian = "5 October 1582 (Julian)";
   CHECK(gedcomx::displayText(p) == julian);
 
-  p.calendar = "Persian";
-  const std::string persian = "5 October 1582 (Persian)";
-  CHECK(gedcomx::displayText(p) == persian);
+  p.calendar = "Swedish";
+  const std::string swedish = "5 October 1582 (Swedish)";
+  CHECK(gedcomx::displayText(p) == swedish);
 }
 
 TEST_CASE("A Hebrew date keeps its calendar and formal form through toDate and "
@@ -369,4 +369,13 @@ TEST_CASE("French Republican date match known days") {
   CHECK(same(toGregorian(1, 1, 1), 1792, 9, 22));
   CHECK(same(toGregorian(2, 11, 9), 1794, 7, 27));  // 9 Thermidor II
   CHECK(same(toGregorian(8, 2, 18), 1799, 11, 9));  // 18 Brumaire VIII
+}
+
+TEST_CASE("Persian dates match known days") {
+  const auto toGregorian = [](int y, int m, int d) {
+    return *gedcomx::fromJulianDayNumber(*gedcomx::julianDayNumber({ y, m, d }, "Persian"), "");
+  };
+  CHECK(same(toGregorian(1304, 1, 1), 1925, 3, 21));
+  CHECK(same(toGregorian(1357, 11, 22), 1979, 2, 11));
+  CHECK(same(toGregorian(1403, 12, 30), 2025, 3, 20));  // a leap day
 }

@@ -177,6 +177,60 @@ private:
   static constexpr long long kEpoch = 2375840; // 22 September 1792
 };
 
+class PersianCalendar : public Calendar {
+public:
+  int monthsInYear(int) const override { return 12; }
+  bool hasYearsBeforeOne() const override { return false; }
+
+  const char* monthName(int, int month) const override {
+    static const char* const names[12] = {
+      "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
+			"Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"
+    };
+    return month >= 1 && month <= 12 ? names[month - 1] : "";
+  }
+
+  int daysInMonth(int year, int month) const override {
+    if (month < 1 || month > 12) return 0;
+    if (month <= 6) return 31;
+    if (month <= 11) return 30;
+
+    return leapYears(year) > leapYears(year - 1) ? 30 : 29;
+  }
+
+  std::optional<long long> toJdn(const SimpleDate& date) const override {
+    if (date.year < 1) return std::nullopt;
+    const long long y = date.year;
+    const long long m = date.month == 0 ? 1 : date.month;
+    const long long d = date.day == 0 ? 1 : date.day;
+    const long long beforeMonth = m <= 7 ? 31 * (m - 1) : 30 * (m - 1) + 6;
+
+    return kEpoch + 365 * (y - 1) + leapYears(y - 1) + beforeMonth + d - 1;
+  }
+
+  std::optional<SimpleDate> fromJdn(long long jdn) const override {
+    if (jdn < kEpoch) return std::nullopt;
+    int year = static_cast<int>((jdn - kEpoch) / 366) + 1;
+    while (*toJdn({ year + 1, 1, 1 }) <= jdn) ++year;
+    const int day = static_cast<int>(jdn - *toJdn({ year, 1, 1 }));  // from 0
+    if (day < 186) return SimpleDate{ year, day / 31 + 1, day % 31 + 1 };
+
+    return SimpleDate{ year, (day - 186) / 30 + 7, (day - 186) % 30 + 1 };
+  }
+
+private:
+  static constexpr long long kEpoch = 1948320;
+
+  // Leap years in years 1..year: 8 in every 33
+  static long long leapYears(long long year) {
+    long long count = year / 33 * 8;
+    for (int leap : { 1, 5, 9, 13, 17, 22, 26, 30 })
+      if (leap <= year % 33) ++count;
+
+    return count;
+  }
+};
+
 class IslamicCalendar : public Calendar {
 public:
   int monthsInYear(int) const override { return 12; }
@@ -235,6 +289,7 @@ const Calendar *calendarFor(const std::string &name) {
   static const HebrewCalendar hebrew;
   static const IslamicCalendar islamic;
   static const FrenchRepublicanCalendar frenchRepublican;
+  static const PersianCalendar persian;
 
   if (name.empty() || name == "Gregorian")
     return &gregorian;
@@ -246,6 +301,8 @@ const Calendar *calendarFor(const std::string &name) {
     return &islamic;
   if (name == "French Republican")
     return &frenchRepublican;
+  if (name == "Persian") 
+    return &persian;
 
   return nullptr;
 }
