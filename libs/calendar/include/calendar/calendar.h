@@ -22,6 +22,15 @@ public:
 
 // "" means Gregorian. nullptr for a claendar with no class yet.
 const Calendar *calendarFor(const std::string &name);
+
+// Julian Day Number of the day (missing month/day count as 1). Only Gregorian
+// and Julian so far; nullopt for anything else, or when there is no year.
+std::optional<long long> julianDayNumber(const SimpleDate &date,
+                                         const std::string &calendar);
+// nullopt for other calendars, and for days the calenar cannot express
+std::optional<SimpleDate> fromJulianDayNumber(long long jdn,
+                                              const std::string &calendar);
+
 // Every calendar the editor offers, Gregorian first. Some have no class yet.
 const std::vector<const char *> &calendarNames();
 } // namespace cal

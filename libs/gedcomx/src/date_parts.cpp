@@ -229,27 +229,6 @@ std::string validateDateParts(const DateParts &parts) {
   return "";
 }
 
-std::optional<long long> julianDayNumber(const SimpleDate &date,
-                                         const std::string &calendar) {
-  if (date.year == 0)
-    return std::nullopt;
-
-  const cal::Calendar *c = cal::calendarFor(calendar);
-  if (!c)
-    return std::nullopt;
-
-  return c->toJdn(date);
-}
-
-std::optional<SimpleDate> fromJulianDayNumber(long long jdn,
-                                              const std::string &calendar) {
-  const cal::Calendar *c = cal::calendarFor(calendar);
-  if (!c)
-    return std::nullopt;
-
-  return c->fromJdn(jdn);
-}
-
 CalendarConversion convertCalendar(const DateParts &parts,
                                    const std::string &calendar) {
   CalendarConversion result{parts, CalendarChange::Relabeled};

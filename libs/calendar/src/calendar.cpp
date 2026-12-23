@@ -206,4 +206,20 @@ const std::vector<const char *> &calendarNames() {
       "Persian",   "Islamic", "Swedish"};
   return names;
 }
+
+std::optional<long long> julianDayNumber(const SimpleDate &date,
+                                         const std::string &calendar) {
+  const Calendar *c = calendarFor(calendar);
+  if (!c)
+    return std::nullopt;
+  return c->toJdn(date);
+}
+
+std::optional<SimpleDate> fromJulianDayNumber(long long jdn,
+                                              const std::string &calendar) {
+  const Calendar *c = calendarFor(calendar);
+  if (!c)
+    return std::nullopt;
+  return c->fromJdn(jdn);
+}
 } // namespace cal
