@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if (MSVC)
-	add_compile_options(/we4715 /we4716)  # "not all control paths return a value" / "must return a value"
+	add_compile_options(/utf-8 /we4715 /we4716)  # "not all control paths return a value" / "must return a value"
 else()
 	add_compile_options(-Werror=return-type)
 endif()

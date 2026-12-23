@@ -361,3 +361,12 @@ TEST_CASE("Islamic date match known days") {
       *gedcomx::julianDayNumber({1445, 9, 1}, "Islamic"), "");
   CHECK(same(*g, 2024, 3, 11)); // 1 Ramadan 1445
 }
+
+TEST_CASE("French Republican date match known days") {
+  const auto toGregorian = [](int y, int m, int d) {
+    return *gedcomx::fromJulianDayNumber(*gedcomx::julianDayNumber({ y, m, d }, "French Republican"),  "");
+  };
+  CHECK(same(toGregorian(1, 1, 1), 1792, 9, 22));
+  CHECK(same(toGregorian(2, 11, 9), 1794, 7, 27));  // 9 Thermidor II
+  CHECK(same(toGregorian(8, 2, 18), 1799, 11, 9));  // 18 Brumaire VIII
+}

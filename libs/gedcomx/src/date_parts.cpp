@@ -154,7 +154,8 @@ std::string checkOne(const SimpleDate &d, const std::string &calendar,
     if (d.year < 1 && !c->hasYearsBeforeOne())
       return label + ": " + calendar + " years start at 1.";
     if (d.month > c->monthsInYear(d.year))
-      return label + ": the month must be 1 to 12.";
+      return label + ": the month must be 1 to " +
+             std::to_string(c->monthsInYear(d.year)) + ".";
     if (d.month != 0 && d.day > c->daysInMonth(d.year, d.month))
       return label + ": " + c->monthName(d.year, d.month) + " has only " +
              std::to_string(c->daysInMonth(d.year, d.month)) +

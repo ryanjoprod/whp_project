@@ -1,0 +1,1 @@
+|371|   CHECK(same(toGregorian(8, 2, 18), 1799, 11, 9));  // 18 Brumaire VIII

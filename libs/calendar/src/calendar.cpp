@@ -130,6 +130,53 @@ public:
   }
 };
 
+class FrenchRepublicanCalendar : public Calendar {
+public:
+  int monthsInYear(int) const override {
+    return 13;
+  } // month 13 is the extra days
+  bool hasYearsBeforeOne() const override { return false; }
+
+  const char *monthName(int, int month) const override {
+    static const char *const names[13] = {
+        "Vendémiaire", "Brumaire",  "Frimaire",          "Nivôse",   "Pluviôse",
+        "Ventôse",     "Germinal",  "Floréal",           "Prairial", "Messidor",
+        "Thermidor",   "Fructidor", "Complementary days"};
+
+    return month >= 1 && month <= 13 ? names[month - 1] : "";
+  }
+
+  int daysInMonth(int year, int month) const override {
+    if (month < 1 || month > 13)
+      return 0;
+    if (month < 13)
+      return 30;
+    return year % 4 == 3 ? 6 : 5;
+  }
+
+  std::optional<long long> toJdn(const SimpleDate &date) const override {
+    if (date.year < 1)
+      return std::nullopt;
+    const long long y = date.year;
+    const long long m = date.month == 0 ? 1 : date.month;
+    const long long d = date.day == 0 ? 1 : date.day;
+    return kEpoch + 365 * (y - 1) + y / 4 + 30 * (m - 1) + d - 1;
+  }
+
+  std::optional<SimpleDate> fromJdn(long long jdn) const override {
+    if (jdn < kEpoch)
+      return std::nullopt;
+    int year = static_cast<int>((jdn - kEpoch) / 366) + 1; // never too high
+    while (*toJdn({year + 1, 1, 1}) <= jdn)
+      ++year;
+    const int day = static_cast<int>(jdn - *toJdn({year, 1, 1})); // from 0
+    return SimpleDate{year, day / 30 + 1, day % 30 + 1};
+  }
+
+private:
+  static constexpr long long kEpoch = 2375840; // 22 September 1792
+};
+
 class IslamicCalendar : public Calendar {
 public:
   int monthsInYear(int) const override { return 12; }
@@ -187,6 +234,7 @@ const Calendar *calendarFor(const std::string &name) {
   static const JulianCalendar julian;
   static const HebrewCalendar hebrew;
   static const IslamicCalendar islamic;
+  static const FrenchRepublicanCalendar frenchRepublican;
 
   if (name.empty() || name == "Gregorian")
     return &gregorian;
@@ -196,6 +244,8 @@ const Calendar *calendarFor(const std::string &name) {
     return &hebrew;
   if (name == "Islamic")
     return &islamic;
+  if (name == "French Republican")
+    return &frenchRepublican;
 
   return nullptr;
 }

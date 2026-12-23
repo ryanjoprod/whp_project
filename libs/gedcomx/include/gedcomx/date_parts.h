@@ -3,17 +3,17 @@
 #include <optional>
 #include <string>
 
-#include "calendar/simple_date.h"
 #include "calendar/calendar.h"
+#include "calendar/simple_date.h"
 
 #include "gedcomx/fact.h" // for Date
 
 namespace gedcomx {
 enum class DateKind { Regular, Before, After, About, Range, Span, TextOnly };
 
-using cal::SimpleDate;
-using cal::julianDayNumber;
 using cal::fromJulianDayNumber;
+using cal::julianDayNumber;
+using cal::SimpleDate;
 
 // What the Date editor edits; Date is what gets stored.
 struct DateParts {
