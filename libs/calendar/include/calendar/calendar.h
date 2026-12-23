@@ -18,7 +18,11 @@ public:
   virtual std::optional<long long> toJdn(const SimpleDate &date) const = 0;
   virtual std::optional<SimpleDate> fromJdn(long long jdn) const = 0;
   virtual bool hasYearsBeforeOne() const { return true; }
+  virtual std::string yearText(int year, bool yearOnly) const;
+  virtual bool needsLabel(bool bareYear) const { return true; }
 };
+// An empty naem means Gregorian
+bool isGregorian(const std::string& name);
 
 // "" means Gregorian. nullptr for a claendar with no class yet.
 const Calendar *calendarFor(const std::string &name);

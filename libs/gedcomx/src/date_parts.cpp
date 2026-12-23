@@ -8,13 +8,9 @@
 #include "calendar/hebrew_calendar.h"
 
 namespace gedcomx {
+using cal::isGregorian;
+
 namespace {
-bool isGregorian(const std::string &calendar) {
-  return calendar.empty() || calendar == "Gregorian";
-}
-
-bool isHebrew(const std::string &calendar) { return calendar == "Hebrew"; }
-
 bool isEmptySimple(const SimpleDate &d) {
   return d.year == 0 && d.month == 0 && d.day == 0;
 }
@@ -38,27 +34,17 @@ std::string formalOne(const SimpleDate &d) {
 }
 
 std::string textOne(const SimpleDate &d, const std::string &calendar) {
-  const bool hebrew = isHebrew(calendar) && d.year > 0;
-  const bool yearOnly = d.month == 0 && d.day == 0;
+  const cal::Calendar* c = cal::calendarFor(calendar);
+  if (!c) c = cal::calendarFor("");  // unknown calendar in an imported file
   std::string s;
-  if (hebrew && yearOnly)
-    s += "AM ";
-  if (d.day != 0)
-    s += std::to_string(d.day) + " ";
+  if (d.day != 0) s += std::to_string(d.day) + " ";
   if (d.month != 0) {
-    const cal::Calendar *c = cal::calendarFor(calendar);
-    if (!c)
-      c = cal::calendarFor("");
     const std::string name = c->monthName(d.year, d.month);
     s += name.empty() ? "month " + std::to_string(d.month) : name;
     s += " ";
   }
-  s += std::to_string(std::abs(d.year));
-  if (hebrew && !yearOnly)
-    s += " AM";
-  if (d.year < 0)
-    s += " BC";
-  return s;
+
+  return s + c->yearText(d.year, d.month == 0 && d.day == 0);
 }
 
 // "+1900-05-05" / "-0044-03" / "+1900T12:00" -> SimpleDate. A time part is
@@ -133,26 +119,11 @@ std::string checkOne(const SimpleDate &d, const std::string &calendar,
   if (d.day != 0 && d.month == 0)
     return label + ": a day needs a month.";
 
-  if (isHebrew(calendar)) {
-    if (d.year < 1)
-      return label + ": Hebrew years start at 1.";
-    if (d.month > 13)
-      return label + ": the month must be 1 to 13";
-    if (d.month != 0 && cal::hebrewDaysInMonth(d.year, d.month) == 0)
-      return label + ": " + cal::hebrewMonthName(d.year, d.month) +
-             " exists only in a leap year, and " + std::to_string(d.year) +
-             " is not one.";
-    if (d.month != 0 && d.day > cal::hebrewDaysInMonth(d.year, d.month))
-      return label + ": " + cal::hebrewMonthName(d.year, d.month) +
-             " has only " +
-             std::to_string(cal::hebrewDaysInMonth(d.year, d.month)) +
-             " days that year.";
-    return "";
-  }
-
   if (const cal::Calendar *c = cal::calendarFor(calendar)) {
     if (d.year < 1 && !c->hasYearsBeforeOne())
       return label + ": " + calendar + " years start at 1.";
+    if (d.month != 0 && c->daysInMonth(d.year, d.month) == 0)
+      return label + ": " + c->monthName(d.year, d.month) + " exists only in a leap year, and " + std::to_string(d.year) + " is not one.";
     if (d.month > c->monthsInYear(d.year))
       return label + ": the month must be 1 to " +
              std::to_string(c->monthsInYear(d.year)) + ".";
@@ -322,8 +293,8 @@ std::string displayText(const DateParts &parts) {
   const bool bareYear =
       yearOnly(parts.start) || (isRange && yearOnly(parts.stop));
 
-  // AM already says "Hebrew" on a full date; a bare year keeps the label
-  if (!isGregorian(parts.calendar) && !(isHebrew(parts.calendar) && !bareYear))
+  const cal::Calendar* c = cal::calendarFor(parts.calendar);
+  if (!c || c->needsLabel(bareYear))
     s += " (" + parts.calendar + ")";
   return s;
 }

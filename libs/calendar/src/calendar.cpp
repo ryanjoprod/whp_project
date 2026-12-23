@@ -1,7 +1,12 @@
+#include <cstdlib>
+
 #include "calendar/calendar.h"
 #include "calendar/hebrew_calendar.h"
 
 namespace cal {
+std::string Calendar::yearText(int year, bool) const {
+  return std::to_string(std::abs(year)) + (year < 0 ? " BC" : "");
+}
 namespace {
 const char *const kMonthNames[12] = {
     "January", "February", "March",     "April",   "May",      "June",
@@ -79,6 +84,9 @@ protected:
 };
 
 class GregorianCalendar : public RomanCalendar {
+public:
+  bool needsLabel(bool) const override { return false; }
+
 protected:
   bool isLeap(int year) const override {
     return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
@@ -149,6 +157,14 @@ private:
 
 class HebrewCalendar : public Calendar {
 public:
+  bool hasYearsBeforeOne() const override { return false; }
+  bool needsLabel(bool bareYear) const override { return bareYear; }  // "AM" already says Hebrew
+  std::string yearText(int year, bool yearOnly) const override {
+    if (year < 1) return Calendar::yearText(year, yearOnly);
+    const std::string y = std::to_string(year);
+
+    return yearOnly ? "AM " + y : y + " AM";
+  }
   int monthsInYear(int) const override { return 13; }
   const char *monthName(int year, int month) const override {
     return hebrewMonthName(year, month);
@@ -317,6 +333,10 @@ private:
 };
 } // namespace
 
+bool isGregorian(const std::string& name) {
+  return name.empty() || name == "Gregorian";
+}
+
 const Calendar *calendarFor(const std::string &name) {
   static const GregorianCalendar gregorian;
   static const JulianCalendar julian;
@@ -326,7 +346,7 @@ const Calendar *calendarFor(const std::string &name) {
   static const PersianCalendar persian;
   static const SwedishCalendar swedish;
 
-  if (name.empty() || name == "Gregorian")
+  if (isGregorian(name))
     return &gregorian;
   if (name == "Julian")
     return &julian;
