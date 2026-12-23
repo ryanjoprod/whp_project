@@ -113,6 +113,40 @@ protected:
   }
 };
 
+class SwedishCalendar : public JulianCalendar {
+public:
+  int daysInMonth(int year, int month) const override {
+    if (month == 2 && year == 1700) return 28;
+    if (month == 2 && year == 1712) return 30;
+
+    return JulianCalendar::daysInMonth(year, month);
+  }
+  
+  std::optional<long long> toJdn(const SimpleDate& date) const override {
+    const auto jdn = JulianCalendar::toJdn(date);
+    if (jdn && oneDayAhead(date)) return *jdn - 1;
+
+    return jdn;
+  }
+
+  std::optional<SimpleDate> fromJdn(long long jdn) const override {
+    const long long first = *toJdn({ 1700, 3, 1 });
+    const long long leapDay = *toJdn({ 1712, 2, 30 });
+    if (jdn == leapDay) return SimpleDate{ 1712, 2, 30 };
+    if (jdn >= first && jdn < leapDay) return JulianCalendar::fromJdn(jdn + 1);
+
+    return JulianCalendar::fromJdn(jdn);
+  }
+
+private:
+  static bool oneDayAhead(const SimpleDate& d) {  // 1 March 1700 to 30 February 1712
+    if (d.year == 1700) return d.month >= 3;
+    if (d.year == 1712) return d.month == 1 || d.month == 2;
+
+    return d.year > 1700 && d.year < 1712;
+  }
+};
+
 class HebrewCalendar : public Calendar {
 public:
   int monthsInYear(int) const override { return 13; }
@@ -290,6 +324,7 @@ const Calendar *calendarFor(const std::string &name) {
   static const IslamicCalendar islamic;
   static const FrenchRepublicanCalendar frenchRepublican;
   static const PersianCalendar persian;
+  static const SwedishCalendar swedish;
 
   if (name.empty() || name == "Gregorian")
     return &gregorian;
@@ -303,6 +338,8 @@ const Calendar *calendarFor(const std::string &name) {
     return &frenchRepublican;
   if (name == "Persian") 
     return &persian;
+  if (name == "Swedish")
+    return &swedish;
 
   return nullptr;
 }

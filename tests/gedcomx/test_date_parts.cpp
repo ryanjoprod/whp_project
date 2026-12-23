@@ -379,3 +379,13 @@ TEST_CASE("Persian dates match known days") {
   CHECK(same(toGregorian(1357, 11, 22), 1979, 2, 11));
   CHECK(same(toGregorian(1403, 12, 30), 2025, 3, 20));  // a leap day
 }
+
+TEST_CASE("The Swedish calendar of 1700 to 1712") {
+  const auto toGregorian = [](int y, int m, int d) {
+    return *gedcomx::fromJulianDayNumber(*gedcomx::julianDayNumber({ y, m, d }, "Swedish"), "");
+  };
+  CHECK(same(toGregorian(1700, 2, 28), 1700, 3, 10));
+  CHECK(same(toGregorian(1700, 3, 1), 1700, 3, 11));
+  CHECK(same(toGregorian(1712, 2, 30), 1712, 3 , 11));
+  CHECK(same(toGregorian(1712, 3, 1), 1712, 3, 12));
+}
