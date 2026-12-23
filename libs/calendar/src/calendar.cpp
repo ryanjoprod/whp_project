@@ -129,12 +129,64 @@ public:
     return hebrewFromJdn(jdn);
   }
 };
+
+class IslamicCalendar : public Calendar {
+public:
+  int monthsInYear(int) const override { return 12; }
+  bool hasYearsBeforeOne() const override { return false; }
+
+  const char *monthName(int, int month) const override {
+    static const char *const names[12] = {
+        "Muharram",        "Safar",           "Rabi al-Awwal", "Rabi al-Thani",
+        "Jumada al-Awwal", "Jumada al-Thani", "Rajab",         "Shaban",
+        "Ramadan",         "Shawwal",         "Dhu al-Qadah",  "Dhu al-Hijjah"};
+    return month >= 1 && month <= 12 ? names[month - 1] : "";
+  }
+
+  int daysInMonth(int year, int month) const override {
+    if (month < 1 || month > 12)
+      return 0;
+    if (month == 12 && (14 + 11LL * year) % 30 < 11)
+      return 30; // leap year
+    return month % 2 == 1 ? 30 : 29;
+  }
+
+  std::optional<long long> toJdn(const SimpleDate &date) const override {
+    if (date.year < 1)
+      return std::nullopt;
+    const long long y = date.year;
+    const long long m = date.month == 0 ? 1 : date.month;
+    const long long d = date.day == 0 ? 1 : date.day;
+    return d + (59 * (m - 1) + 1) / 2 + 354 * (y - 1) + (3 + 11 * y) / 30 +
+           kEpoch - 1;
+  }
+
+  std::optional<SimpleDate> fromJdn(long long jdn) const override {
+    if (jdn < kEpoch)
+      return std::nullopt;
+    SimpleDate date;
+    date.year = static_cast<int>((30 * (jdn - kEpoch) + 10646) /
+                                 10631); // 10631 days in 30 years
+    long long left = jdn - *toJdn({date.year, 1, 1}) + 1;
+    date.month = 1;
+    while (left > daysInMonth(date.year, date.month)) {
+      left -= daysInMonth(date.year, date.month);
+      ++date.month;
+    }
+    date.day = static_cast<int>(left);
+    return date;
+  }
+
+private:
+  static constexpr long long kEpoch = 1948440; // 16 July 622 (Julian)
+};
 } // namespace
 
 const Calendar *calendarFor(const std::string &name) {
   static const GregorianCalendar gregorian;
   static const JulianCalendar julian;
   static const HebrewCalendar hebrew;
+  static const IslamicCalendar islamic;
 
   if (name.empty() || name == "Gregorian")
     return &gregorian;
@@ -142,6 +194,8 @@ const Calendar *calendarFor(const std::string &name) {
     return &julian;
   if (name == "Hebrew")
     return &hebrew;
+  if (name == "Islamic")
+    return &islamic;
 
   return nullptr;
 }
