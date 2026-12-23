@@ -200,10 +200,10 @@ void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std:
     }
 }
 
-// Tree layout: the positions come from gedcomx::layoutTree. They are recomputed only when what they depend
+// Tree layout: the positions come from whp::layoutTree. They are recomputed only when what they depend
 // on changed (the people shown, their couple and parent links, or the root), and set on every node each frame.
 void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, bool animateFromCurrent) {
-    gedcomx::TreeLayoutInput input;
+    whp::TreeLayoutInput input;
     input.rootId = rootPersonId_;
 
     // How wide a person's pill is, in person-widths, at the reference zoom. Never narrower than 1.0, so the
@@ -252,7 +252,7 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
         && input.childOrder == lastTreeInput_.childOrder
         && input.personWidth == lastTreeInput_.personWidth;
     if (!unchanged) {
-        treePoints_ = gedcomx::layoutTree(input);
+        treePoints_ = whp::layoutTree(input);
         lastTreeInput_ = std::move(input);
     }
 

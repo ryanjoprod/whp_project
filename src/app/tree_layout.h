@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-namespace gedcomx {
+namespace whp {
 	// Everything the tree layout needs to know, as plan ids, so it can be tested without the database or the UI
 	struct TreeLayoutInput {
 		std::vector<std::string> people;  // every person to place

@@ -3,11 +3,11 @@
 #include <cmath>
 #include <algorithm>
 
-#include "gedcomx/tree_layout.h"
+#include "tree_layout.h"
 
-using gedcomx::TreeLayoutInput;
-using gedcomx::assignGenerations;
-using gedcomx::layoutTree;
+using whp::TreeLayoutInput;
+using whp::assignGenerations;
+using whp::layoutTree;
 
 TEST_CASE("assignGenerations puts a lone person on row 0") {
 	TreeLayoutInput in;
@@ -211,7 +211,7 @@ TEST_CASE("layoutTree gives the same answer every time") {
 }
 
 TEST_CASE("siblings stand in birth order whoever the root is") {
-	gedcomx::TreeLayoutInput in;
+	whp::TreeLayoutInput in;
 	in.people = { "dad", "mom", "cain", "abel", "seth" };
 	in.couples = { { "dad", "mom" } };
 	for (const char* kid : { "cain", "abel", "seth" }) {
@@ -222,26 +222,26 @@ TEST_CASE("siblings stand in birth order whoever the root is") {
 
 	for (const char* root : { "cain", "abel", "seth", "dad" }) {
 		in.rootId = root;
-		auto pts = gedcomx::layoutTree(in);
+		auto pts = whp::layoutTree(in);
 		CHECK(pts["cain"].x < pts["abel"].x);
 		CHECK(pts["abel"].x < pts["seth"].x);
 	}
 }
 
 TEST_CASE("a sibling with no birth date goes last") {
-	gedcomx::TreeLayoutInput in;
+	whp::TreeLayoutInput in;
 	in.people = { "dad", "a", "b", "c" };
 	for (const char* kid : { "a", "b", "c" })
 		in.parentChild.emplace_back("dad", kid);
 	in.birthSort = { { "b", 1000 },{ "c", 2000 } };   // "a" unknown
 	in.rootId = "a";
-	auto pts = gedcomx::layoutTree(in);
+	auto pts = whp::layoutTree(in);
 	CHECK(pts["b"].x < pts["c"].x);
 	CHECK(pts["c"].x < pts["a"].x);
 }
 
 TEST_CASE("an explicit child order beats birth date") {
-	gedcomx::TreeLayoutInput in;
+	whp::TreeLayoutInput in;
 	in.people = { "dad", "a", "b", "c" };
 	for (const char* kid : { "a", "b", "c" })
 		in.parentChild.emplace_back("dad", kid);
@@ -250,14 +250,14 @@ TEST_CASE("an explicit child order beats birth date") {
 
 	for (const char* root : { "a", "b", "c", "dad" }) {
 		in.rootId = root;
-		auto pts = gedcomx::layoutTree(in);
+		auto pts = whp::layoutTree(in);
 		CHECK(pts["c"].x < pts["a"].x);
 		CHECK(pts["a"].x < pts["b"].x);
 	}
 }
 
 TEST_CASE("children with a saved order come first, the rest follow birth date") {
-	gedcomx::TreeLayoutInput in;
+	whp::TreeLayoutInput in;
 	in.people = { "dad", "a", "b", "c", "d" };
 	for (const char* kid : { "a", "b", "c", "d" })
 		in.parentChild.emplace_back("dad", kid);
@@ -265,7 +265,7 @@ TEST_CASE("children with a saved order come first, the rest follow birth date") 
 	in.childOrder = { { "a", 1 } };  // only a has an order
 	in.rootId = "dad";
 
-	auto pts = gedcomx::layoutTree(in);
+	auto pts = whp::layoutTree(in);
 	CHECK(pts["a"].x < pts["b"].x);
 	CHECK(pts["b"].x < pts["c"].x);
 	CHECK(pts["c"].x < pts["d"].x);

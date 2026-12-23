@@ -31,6 +31,7 @@ add_executable(app WIN32
 	text_format.cpp
 	child_list.cpp
 	name_form.cpp
+  tree_layout.cpp
 )
 
 target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared whp_imgui)

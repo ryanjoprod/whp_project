@@ -5,9 +5,9 @@
 #include <cmath>
 #include <limits>
 
-#include "gedcomx/tree_layout.h"
+#include "tree_layout.h"
 
-namespace gedcomx {
+namespace whp {
 	namespace {
 		// Union-find over small integers
 		class DisjointSets {

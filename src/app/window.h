@@ -29,7 +29,7 @@
 #include "gedcomx/date_parts.h"
 #include "gedcomx/place_logic.h"
 #include "gedcomx/event.h"
-#include "gedcomx/tree_layout.h"
+#include "tree_layout.h"
 #include "gedcomx/type_choices.h"
 
 #include "camera.h"
@@ -245,9 +245,9 @@ public:
 	enum class LayoutMode { Graph, Tree };
 	LayoutMode layoutMode_ = LayoutMode::Graph;
 	std::string rootPersonId_;
-	gedcomx::TreeLayoutInput lastTreeInput_;  // what the tree positions below were computed from
+	whp::TreeLayoutInput lastTreeInput_;  // what the tree positions below were computed from
 	std::unordered_map<std::string, double> treeWidthCache_;  // full name -> width in person-widths; text does not change with the zoom
-	std::map<std::string, gedcomx::TreePoint> treePoints_;
+	std::map<std::string, whp::TreePoint> treePoints_;
 	anim::TweenGroup<std::string, anim::Vec2> layoutTween_;  // the Graph -> Tree slide (issue #20)
 	bool layoutAnimating_ = false;  // true while nodes are sliding: Tree lines are drawn straight until the ends
 	bool treeWasShown_ = false;  // lets renderCanvas see the frame the layout switched to Tree
