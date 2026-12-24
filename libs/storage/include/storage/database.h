@@ -162,6 +162,7 @@ namespace storage {
     void addGroupMember(long long groupId, const std::string& personKey);
     void removeGroupMember(long long groupId, const std::string& personKey);
     std::vector<std::string> loadGroupMembers(long long groupId);
+    std::vector<std::string> loadGroupPeople(long long groupId);
 
 		// Exports
 		SourceExport gatherSourceExport(const std::string& sourceId);

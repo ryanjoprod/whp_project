@@ -11,6 +11,7 @@
 #include "storage/database.h"
 
 #include "gedcomx/date_parts.h"
+#include "gedcomx/parent_child.h"
 
 namespace storage {
 	class Database::Impl {
@@ -1296,6 +1297,36 @@ namespace storage {
       return out;
     }
 
+		std::vector<std::string> loadGroupPeople(long long groupId) {
+			// UNION (not UNION ALL) skips people already found, so bad data cannot loop forever
+			static const char* const sql = R"(
+				WITH RECURSIVE people(person_id) AS (
+					SELECT founder_person_id FROM people_groups WHERE id = ?1 AND founder_person_id IS NOT NULL
+					UNION
+					SELECT person_id FROM people_group_members WHERE group_id = ?1
+					UNION
+					SELECT r.person2_id FROM people p
+						JOIN relationships r ON r.person1_id = p.person_id
+					WHERE r.type = ?2 AND NOT EXISTS (
+						SELECT 1 FROM relationship_facts f
+						WHERE f.relationship_id = r.row_key AND f.type IN (?3, ?4, ?5, ?6))
+					UNION
+					SELECT other.person_id FROM people p
+						JOIN person_links mine ON mine.person_id = p.person_id
+						JOIN person_links other ON other.aggregate_id = mine.aggregate_id
+				)
+				SELECT person_id FROM people ORDER BY person_id;
+			)";	
+
+			std::vector<std::string> out;
+			query(sql, {std::to_string(groupId), gedcomx::kParentChildType, gedcomx::kAdoptiveParent, gedcomx::kStepParent, gedcomx::kFosterParent, gedcomx::kGuardianParent },
+				[&](sqlite3_stmt* s) {
+					out.push_back(columnText(s,  0));
+			});
+
+			return out;
+		}
+
 	private:
 		sqlite3* db_ = nullptr;
 		std::string path_;
@@ -1924,4 +1955,8 @@ namespace storage {
   std::vector<std::string> Database::loadGroupMembers(long long groupId) {
     return impl_->loadGroupMembers(groupId);
   }
+
+	std::vector<std::string> Database::loadGroupPeople(long long groupId) {
+		return impl_->loadGroupPeople(groupId);
+	}
 };

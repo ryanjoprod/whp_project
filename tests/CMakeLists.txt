@@ -61,6 +61,7 @@ add_executable(whp_tests
 	storage/test_backup.cpp
 	storage/test_custom_types.cpp
 	storage/test_sort_values.cpp
+	storage/test_people_groups.cpp
 )
 
 target_compile_definitions(whp_tests PRIVATE WHP_TEST_FIXTURES="${CMAKE_SOURCE_DIR}/tests/fixtures")
