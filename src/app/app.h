@@ -61,6 +61,8 @@ private:
 
 	void refreshKnownPlaces();
 	void refreshCustomTypes();
+	void refreshPeopleGroups();
+	void applyPeopleGroupChanges();
 
 	std::string pendingExportSourceId_;
 

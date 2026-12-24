@@ -117,6 +117,9 @@ void Window::renderTitleBarAndMenu(const std::vector<gedcomx::SourceDescription>
             if (ImGui::MenuItem("Places...")) {
                 requestPlaceList();
             }
+            if (ImGui::MenuItem("People Groups...")) {
+                requestPeopleGroups();
+            }
             if (ImGui::MenuItem("Custom Types...")) {
                 requestCustomTypeList();
             }

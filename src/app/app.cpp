@@ -77,6 +77,7 @@ void App::openProject(const std::string& whoprojPath) {
 	refreshKnownCitations();
 	refreshKnownPlaces();
 	refreshCustomTypes();
+	refreshPeopleGroups();
 
 	neighborhoodDepth_ = currentProject_->settings.neighborhoodDepth;
 	maxVisibleNodes_ = currentProject_->settings.maxVisibleNodes;
@@ -85,6 +86,7 @@ void App::openProject(const std::string& whoprojPath) {
 	window_.setCameraState(currentProject_->cameraOffsetX, currentProject_->cameraOffsetY, currentProject_->cameraZoom);
 	window_.setTreeLayout(currentProject_->settings.layout == "tree");
 	window_.setLastCitationId(currentProject_->settings.lastCitationId);
+	window_.setPeopleGroups({});
 
 	if (!currentRootKey_.empty()) {
 		auto rootPerson = db_->loadPerson(currentRootKey_);
@@ -173,6 +175,7 @@ void App::closeCurrentProject() {
 	window_.setKnownCitations(knownCitations_);
 	window_.setKnownPlaces({});
 	window_.setCustomTypes({});
+	window_.setPeopleGroups({});
 	window_.invalidateDetailsEvents();
 }
 
@@ -534,6 +537,24 @@ void App::refreshCustomTypes() {
 	for (const auto& t : db_->loadCustomTypes())
 		byCategory[t.category].push_back(t.value);
 	window_.setCustomTypes(byCategory);
+}
+
+void App::refreshPeopleGroups() {
+	window_.setPeopleGroups(db_->loadPeopleGroups());
+}
+
+void App::applyPeopleGroupChanges() {
+	const auto save = window_.consumePeopleGroupSave();
+	const auto remove = window_.consumePeopleGroupDelete();
+	if (!db_ || (!save && !remove)) return;
+	try {
+		if (save) db_->savePeopleGroup(*save);
+		if (remove) db_->deletePeopleGroup(*remove);
+	}
+	catch(const std::exception& e) {  // e.g. a name already taken
+		Logger::log(LogLevel::Error, std::string("Failed to change the people group: ") + e.what());
+	}
+	refreshPeopleGroups();
 }
 
 std::unordered_map<std::string, std::string> App::namesForEvents(const std::vector<gedcomx::Event>& events) {
@@ -1118,6 +1139,8 @@ void App::run() {
 			for (const auto& [category, value] : window_.consumeCustomTypeDeletes())
 				db_->deleteCustomType(category, value);
 		}
+
+		applyPeopleGroupChanges();
 
 		if (auto change = window_.consumeEventChange()) {
 			try {

@@ -298,6 +298,21 @@ public:
 	void requestNewPlaceEditor() {
 		openPlaceEditor(PlaceEditorOwner::App, nullptr);
 	}
+
+	void setPeopleGroups(std::vector<storage::PeopleGroup> groups) {
+		peopleGroups_ = std::move(groups);
+	}
+	void requestPeopleGroups() {
+		showPeopleGroups_ = true;
+		editGroup({});
+	}
+	std::optional<storage::PeopleGroup> consumePeopleGroupSave() {
+		return std::exchange(pendingGroupSave_, std::nullopt);
+	}
+	std::optional<long long> consumePeopleGroupDelete() {
+		return std::exchange(pendingGroupDelete_, std::nullopt);
+	}
+
 	// Custom types (issue #16): App pushes the saved lists; the Windows queues new ones for App to save
 	void setCustomTypes(const std::map<std::string, std::vector<std::string>>& types) {
 		customTypes_ = types;
@@ -729,6 +744,17 @@ private:
 	std::vector<std::pair<std::string, std::string>> pendingCustomTypeDeletes_;  // (category, value) for App to delete
 	void renderCustomTypeList();
 	void forgetCustomType(const std::string& category, const std::string& value);
+
+	std::vector<storage::PeopleGroup> peopleGroups_;
+	std::optional<storage::PeopleGroup> pendingGroupSave_;
+	std::optional<long long> pendingGroupDelete_;
+	bool showPeopleGroups_ = false;
+	storage::PeopleGroup groupEdit_;  // id 0 = a new one
+	char groupNameBuffer_[128] = "";
+	char groupDescriptionBuffer_[512] = "";
+	float groupColor_[3] = { 0.5f, 0.5f, 0.5f };
+	void editGroup(const storage::PeopleGroup& group);
+	void renderPeopleGroups();
 
 	bool showPlaceList_ = false;
 	char placeFilterBuffer_[128] = "";
