@@ -1239,6 +1239,63 @@ namespace storage {
 			exec("DELETE FROM custom_types WHERE category = ? AND value = ?;", { category, value });
 		}
 
+    long long savePeopleGroup(const PeopleGroup& group) {
+      auto bindFields = [&](sqlite3_stmt* s) {
+        bindText(s, 1, group.name);
+        bindText(s, 2, group.color);
+        bindText(s, 3, group.description);
+        bindText(s, 4, group.founderKey);
+      };
+      if (group.id == 0) {
+        return insertReturningId("INSERT INTO people_groups (name, color, description, founder_person_id) VALUES (?, ?, ?, NULLIF(?, ''));", bindFields);
+      }
+      upsert("UPDATE people_groups SET name = ?, color = ?, description = ?, founder_person_id = NULLIF(?, '') WHERE id = ?;",
+        [&](sqlite3_stmt* s) {
+          bindFields(s);
+          sqlite3_bind_int64(s, 5, group.id);
+        });
+
+      return group.id;
+    }
+
+    std::vector<PeopleGroup> loadPeopleGroups() {
+      std::vector<PeopleGroup> out;
+      query("SELECT id, name, color, description, founder_person_id FROM people_groups ORDER BY name;", {},
+        [&](sqlite3_stmt* s) {
+          out.push_back({
+            sqlite3_column_int64(s, 0),
+            columnText(s, 1),
+            columnText(s, 2),
+            columnText(s, 3),
+            columnText(s, 4)
+          });
+      });
+
+      return out;
+    }
+
+    void deletePeopleGroup(long long groupId) {
+      exec("DELETE FROM people_groups WHERE id = ?;", { std::to_string(groupId) });
+    }
+
+    void addGroupMember(long long groupId, const std::string& personKey) {
+      exec("INSERT OR IGNORE INTO people_group_members (group_id, person_id) VALUES (?, ?);", { std::to_string(groupId), personKey });
+    }
+
+    void removeGroupMember(long long groupId, const std::string& personKey) {
+      exec("DELETE FROM people_group_members WHERE group_id = ? AND person_id = ?;", { std::to_string(groupId), personKey});
+    }
+
+    std::vector<std::string> loadGroupMembers(long long groupId) {
+      std::vector<std::string> out;
+      query("SELECT person_id FROM people_group_members WHERE group_id = ? ORDER BY person_id;", { std::to_string(groupId) },
+        [&](sqlite3_stmt* s) {
+          out.push_back(columnText(s, 0));
+      });
+
+      return out;
+    }
+
 	private:
 		sqlite3* db_ = nullptr;
 		std::string path_;
@@ -1843,4 +1900,28 @@ namespace storage {
 	void Database::deleteCustomType(const std::string& category, const std::string& value) {
 		impl_->deleteCustomType(category, value);
 	}
+
+  long long Database::savePeopleGroup(const PeopleGroup& group) {
+    return impl_->savePeopleGroup(group);
+  }
+
+  std::vector<PeopleGroup> Database::loadPeopleGroups() {
+    return impl_->loadPeopleGroups();
+  }
+
+  void Database::deletePeopleGroup(long long groupId) {
+    impl_->deletePeopleGroup(groupId);
+  }
+
+  void Database::addGroupMember(long long groupId, const std::string& personKey) {
+    impl_->addGroupMember(groupId, personKey);
+  }
+
+  void Database::removeGroupMember(long long groupId, const std::string& personKey) {
+    impl_->removeGroupMember(groupId, personKey);
+  }
+
+  std::vector<std::string> Database::loadGroupMembers(long long groupId) {
+    return impl_->loadGroupMembers(groupId);
+  }
 };

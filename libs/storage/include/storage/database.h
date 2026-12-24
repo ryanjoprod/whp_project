@@ -63,6 +63,14 @@ namespace storage {
 		std::string value;
 	};
 
+  struct PeopleGroup {
+    long long id = 0;  // 0 = not save yet
+    std::string name;
+    std::string color;  // "#RRGGBB" or ""
+    std::string description;
+    std::string founderKey;  // person row key or ""
+  };
+
 	class Database {
 	public:
 		explicit Database(const std::string& path);
@@ -147,6 +155,13 @@ namespace storage {
 		std::vector<CustomType> loadCustomTypes();
 		void saveCustomType(const std::string& category, const std::string& value);  // ignore blanks and duplicates
 		void deleteCustomType(const std::string& category, const std::string& value);
+
+    long long savePeopleGroup(const PeopleGroup& group);  // inserts when id is 0
+    std::vector<PeopleGroup> loadPeopleGroups();
+    void deletePeopleGroup(long long groupId);
+    void addGroupMember(long long groupId, const std::string& personKey);
+    void removeGroupMember(long long groupId, const std::string& personKey);
+    std::vector<std::string> loadGroupMembers(long long groupId);
 
 		// Exports
 		SourceExport gatherSourceExport(const std::string& sourceId);
