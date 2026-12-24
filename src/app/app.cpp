@@ -86,7 +86,7 @@ void App::openProject(const std::string& whoprojPath) {
 	window_.setCameraState(currentProject_->cameraOffsetX, currentProject_->cameraOffsetY, currentProject_->cameraZoom);
 	window_.setTreeLayout(currentProject_->settings.layout == "tree");
 	window_.setLastCitationId(currentProject_->settings.lastCitationId);
-	window_.setPeopleGroups({});
+	window_.setPeopleGroups({}, {});
 
 	if (!currentRootKey_.empty()) {
 		auto rootPerson = db_->loadPerson(currentRootKey_);
@@ -175,7 +175,7 @@ void App::closeCurrentProject() {
 	window_.setKnownCitations(knownCitations_);
 	window_.setKnownPlaces({});
 	window_.setCustomTypes({});
-	window_.setPeopleGroups({});
+	window_.setPeopleGroups({}, {});
 	window_.invalidateDetailsEvents();
 }
 
@@ -582,7 +582,18 @@ void App::refreshCustomTypes() {
 }
 
 void App::refreshPeopleGroups() {
-	window_.setPeopleGroups(db_->loadPeopleGroups());
+	shownChangeCount_ = db_->changeCount();  // first, so a failure isn't retried every frame
+	try {
+		auto groups = db_->loadPeopleGroups();
+		std::unordered_map<std::string, std::vector<long long>> groupsOf;
+		for (const auto& group : groups)
+			for (const auto& key : db_->loadGroupPeople(group.id))
+				groupsOf[key].push_back(group.id);
+		window_.setPeopleGroups(std::move(groups), std::move(groupsOf));
+	}
+	catch (const std::exception& e) {
+		Logger::log(LogLevel::Error, std::string("Failed to load people groups: ") + e.what());
+	}
 }
 
 void App::applyPeopleGroupChanges() {
@@ -1184,6 +1195,8 @@ void App::run() {
 
 		applyPeopleGroupChanges();
 		servePeopleGroupPicker();
+
+		if (db_ && db_->changeCount() != shownChangeCount_) refreshPeopleGroups();
 
 		if (auto change = window_.consumeEventChange()) {
 			try {

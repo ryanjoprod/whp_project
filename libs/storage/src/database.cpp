@@ -1327,6 +1327,10 @@ namespace storage {
 			return out;
 		}
 
+		int changeCount() const {
+			return sqlite3_total_changes(db_);
+		}
+
 	private:
 		sqlite3* db_ = nullptr;
 		std::string path_;
@@ -1958,5 +1962,9 @@ namespace storage {
 
 	std::vector<std::string> Database::loadGroupPeople(long long groupId) {
 		return impl_->loadGroupPeople(groupId);
+	}
+
+	int Database::changeCount() const {
+		return impl_->changeCount();
 	}
 };

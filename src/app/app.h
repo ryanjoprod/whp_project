@@ -64,6 +64,7 @@ private:
 	void refreshPeopleGroups();
 	void applyPeopleGroupChanges();
 	void servePeopleGroupPicker();
+	int shownChangeCount_ = 0;  // database changes already reflected in the group dots
 
 	std::string pendingExportSourceId_;
 

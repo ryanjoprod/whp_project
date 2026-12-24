@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <atomic>
+#include <cstdio>
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -91,6 +92,15 @@ struct EventChange {
 	std::string sourceId;
 	std::string personRowKey;  // who editor asked, so App can refresh that list
 };
+
+// "#RRGGBB" to an ImGui color; grey if it is missing or malformed
+inline ImU32 colorFromHex(const std::string& hex) {
+	unsigned int rgb = 0;
+	if (hex.size() != 7 || std::sscanf(hex.c_str(), "#%6x", &rgb) != 1)
+		return IM_COL32(128, 128, 128, 255);
+
+	return IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 255);
+}
 
 // What the People Groups window shows about one saved group. App fills it in.
 struct GroupDetails {
@@ -315,8 +325,9 @@ public:
 		openPlaceEditor(PlaceEditorOwner::App, nullptr);
 	}
 
-	void setPeopleGroups(std::vector<storage::PeopleGroup> groups) {
+	void setPeopleGroups(std::vector<storage::PeopleGroup> groups, std::unordered_map<std::string, std::vector<long long>> groupsOf) {
 		peopleGroups_ = std::move(groups);
+		personGroups_ = std::move(groupsOf);
 	}
 	void requestPeopleGroups() {
 		showPeopleGroups_ = true;
@@ -792,6 +803,7 @@ private:
 	void editGroup(const storage::PeopleGroup& group);
 	void renderPeopleGroups();
 	void renderGroupPeople();
+	std::unordered_map<std::string, std::vector<long long>> personGroups_;  // person key -> group ids
 
 	char groupSearchBuffer_[128] = "";
 	std::vector<gedcomx::Person> groupSearchResults_;

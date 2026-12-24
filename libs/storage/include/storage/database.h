@@ -159,6 +159,7 @@ namespace storage {
     long long savePeopleGroup(const PeopleGroup& group);  // inserts when id is 0
     std::vector<PeopleGroup> loadPeopleGroups();
     void deletePeopleGroup(long long groupId);
+		int changeCount() const;
     void addGroupMember(long long groupId, const std::string& personKey);
     void removeGroupMember(long long groupId, const std::string& personKey);
     std::vector<std::string> loadGroupMembers(long long groupId);

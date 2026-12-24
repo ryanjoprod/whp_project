@@ -12,11 +12,10 @@ void Window::editGroup(const storage::PeopleGroup& group) {
   whp::copyToBuffer(groupNameBuffer_, group.name.c_str());
   whp::copyToBuffer(groupDescriptionBuffer_, group.description.c_str());
   
-  unsigned int rgb = 0x808080;  // grey when no color is saved
-  if (group.color.size() == 7) std::sscanf(group.color.c_str(), "#%6x", &rgb);
-  groupColor_[0] = ((rgb >> 16) & 0xFF) / 255.0f;
-  groupColor_[1] = ((rgb >> 8) & 0xFF) / 255.0f;
-  groupColor_[2] = (rgb & 0xFF)/ 255.0f;
+  const ImVec4 color = ImGui::ColorConvertU32ToFloat4(colorFromHex(group.color));
+  groupColor_[0] = color.x;
+  groupColor_[1] = color.y;
+  groupColor_[2] = color.z;
 }
 
 // Founder, hand-added members, and the search box that picks both

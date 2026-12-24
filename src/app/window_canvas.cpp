@@ -835,6 +835,20 @@ void Window::renderCanvas(
         if (!box.label.empty()) {
             drawList->AddText(ImVec2(center.x - box.textSize.x * 0.5f, center.y - box.textSize.y * 0.5f), IM_COL32(255, 255, 255, 255), box.label.c_str());
         }
+
+        // One dot per people group, centered on the bottom edge
+        const auto groupsIt = personGroups_.find(person.id);
+        if (groupsIt != personGroups_.end()) {
+            const std::vector<long long>& ids = groupsIt->second;
+            const float dot = std::clamp(baseRadius * 0.25f, 3.0f, 6.0f);
+            float x = center.x - (ids.size() - 1) * dot * 1.25f;
+            for (const auto& group : peopleGroups_) {
+                if (std::find(ids.begin(), ids.end(), group.id) == ids.end()) continue;
+                drawList->AddCircleFilled(ImVec2(x, hi.y), dot, colorFromHex(group.color));
+                drawList->AddCircle(ImVec2(x, hi.y), dot, IM_COL32(255, 255, 255, 255));
+                x += dot * 2.5f;
+            }
+        }
     }
 
     // Stats overlay, upper right of the canvas
@@ -889,6 +903,14 @@ void Window::renderCanvas(
                 contentH += size.y + lineGap;
             }
         }
+        if (!peopleGroups_.empty()) {
+            contentH += legendGap;
+            for (const auto& group : peopleGroups_) {
+                const ImVec2 size = ImGui::CalcTextSize(group.name.c_str());
+                contentW = std::max(contentW, swatchLen + swatchGap + size.x);
+                contentH += size.y + lineGap;
+            }
+        }
         contentH -= lineGap;  // no gap after the last row
 
         // The panel
@@ -915,6 +937,15 @@ void Window::renderCanvas(
                 const float midY = y + size.y * 0.5f;
                 drawList->AddText(ImVec2(lineStart - swatchGap - size.x, y), IM_COL32(180, 180, 180, 255), entry.label.c_str());
                 drawPatternLine(drawList, ImVec2(lineStart, midY), ImVec2(textRight, midY), lineColorFor(entry.style.color), 2.0f, entry.style.pattern);
+                y += size.y + lineGap;
+            }
+        }
+        if (!peopleGroups_.empty()) {
+            y += legendGap;
+            for (const auto& group : peopleGroups_) {
+                const ImVec2 size = ImGui::CalcTextSize(group.name.c_str());
+                drawList->AddText(ImVec2(textRight - swatchLen - swatchGap - size.x, y), IM_COL32(180, 180, 180, 255), group.name.c_str());
+                drawList->AddCircleFilled(ImVec2(textRight - swatchLen * 0.5, y + size.y * 0.5f), 5.0f, colorFromHex(group.color));
                 y += size.y + lineGap;
             }
         }
