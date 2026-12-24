@@ -23,14 +23,12 @@
 #include "gedcomx/relationship.h"
 #include "gedcomx/fact.h"
 #include "gedcomx/source_description.h"
-#include "storage/database.h"
 #include "gedcomx/parent_child.h"
 #include "gedcomx/citation.h"
 #include "gedcomx/date_parts.h"
-#include "place_logic.h"
 #include "gedcomx/event.h"
-#include "tree_layout.h"
-#include "type_choices.h"
+
+#include "storage/database.h"
 
 #include "camera.h"
 #include "camera_move.h"
@@ -38,6 +36,9 @@
 #include "window_state.h"
 #include "text_format.h"
 #include "child_link_plan.h"
+#include "place_logic.h"
+#include "tree_layout.h"
+#include "type_choices.h"
 
 inline std::string lowered(std::string s) {
 	std::transform(s.begin(), s.end(), s.begin(),
@@ -89,6 +90,21 @@ struct EventChange {
 	gedcomx::Event event;  // a loaded event keeps its row keys; a new one has local ids
 	std::string sourceId;
 	std::string personRowKey;  // who editor asked, so App can refresh that list
+};
+
+// What the People Groups window shows about one saved group. App fills it in.
+struct GroupDetails {
+	long long groupId = 0;
+	std::string founderKey;
+	std::string founderName;
+	std::vector<std::pair<std::string, std::string>> members;  // (person key, name), added by hand
+	std::size_t totalPeople = 0;  // founder, members and all their descendants
+};
+
+struct GroupMemberChange {
+	long long groupId = 0;
+	std::string personKey;
+	bool add = true;  // false = remove
 };
 
 class Window {
@@ -311,6 +327,26 @@ public:
 	}
 	std::optional<long long> consumePeopleGroupDelete() {
 		return std::exchange(pendingGroupDelete_, std::nullopt);
+	}
+
+	std::optional<std::string> consumeGroupSearch() {
+		return std::exchange(pendingGroupSearch_, std::nullopt);
+	}
+
+	std::optional<GroupMemberChange> consumeGroupMemberChange() {
+		return std::exchange(pendingGroupMember_, std::nullopt);
+	}
+
+	std::optional<long long> consumeGroupDetailsRequest() {
+		return std::exchange(pendingGroupDetails_, std::nullopt);
+	}
+
+	void setGroupSearchResults(std::vector<gedcomx::Person> results) {
+		groupSearchResults_ = std::move(results);
+	}
+
+	void setGroupDetails(GroupDetails details) {
+		groupDetails_ = std::move(details);
 	}
 
 	// Custom types (issue #16): App pushes the saved lists; the Windows queues new ones for App to save
@@ -755,6 +791,15 @@ private:
 	float groupColor_[3] = { 0.5f, 0.5f, 0.5f };
 	void editGroup(const storage::PeopleGroup& group);
 	void renderPeopleGroups();
+	void renderGroupPeople();
+
+	char groupSearchBuffer_[128] = "";
+	std::vector<gedcomx::Person> groupSearchResults_;
+	GroupDetails groupDetails_;
+	std::string groupFounderName_;  // of a founder picked but maybe not saved yet
+	std::optional<std::string> pendingGroupSearch_;
+	std::optional<GroupMemberChange> pendingGroupMember_;
+	std::optional<long long> pendingGroupDetails_;
 
 	bool showPlaceList_ = false;
 	char placeFilterBuffer_[128] = "";

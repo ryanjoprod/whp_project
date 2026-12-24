@@ -63,6 +63,7 @@ private:
 	void refreshCustomTypes();
 	void refreshPeopleGroups();
 	void applyPeopleGroupChanges();
+	void servePeopleGroupPicker();
 
 	std::string pendingExportSourceId_;
 

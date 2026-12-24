@@ -532,6 +532,48 @@ void App::refreshKnownPlaces() {
 	window_.setKnownPlaces(db_->loadAllPlaces());
 }
 
+void App::servePeopleGroupPicker() {
+	const auto query = window_.consumeGroupSearch();
+	const auto change = window_.consumeGroupMemberChange();
+	auto detailsFor = window_.consumeGroupDetailsRequest();
+	if (!db_) return;
+
+	try {
+		if (query)
+			window_.setGroupSearchResults(query->empty() ? std::vector<gedcomx::Person>{} : db_->searchPersonsByName(*query));
+
+		if (change) {
+			if (change->add)
+				db_->addGroupMember(change->groupId, change->personKey);
+			else
+				db_->removeGroupMember(change->groupId, change->personKey);
+			detailsFor = change->groupId;  // show the new list
+		}
+
+		if (!detailsFor) return;
+
+		const auto nameOf = [this](const std::string& key) {
+			const auto person = db_->loadPerson(key);
+			return person ? person->primaryFullText() : key;
+		};
+
+		GroupDetails details;
+		details.groupId = *detailsFor;
+		for (const auto& group : db_->loadPeopleGroups()) {
+			if (group.id != *detailsFor || group.founderKey.empty()) continue;
+			details.founderKey = group.founderKey;
+			details.founderName = nameOf(group.founderKey);
+		}
+		for (const auto& key : db_->loadGroupMembers(*detailsFor))
+			details.members.emplace_back(key, nameOf(key));
+		details.totalPeople = db_->loadGroupPeople(*detailsFor).size();
+		window_.setGroupDetails(std::move(details));
+	}
+	catch (const std::exception& e) {
+		Logger::log(LogLevel::Error, std::string("People group request failed: ") + e.what());
+	}
+}
+
 void App::refreshCustomTypes() {
 	std::map<std::string, std::vector<std::string>> byCategory;
 	for (const auto& t : db_->loadCustomTypes())
@@ -1141,6 +1183,7 @@ void App::run() {
 		}
 
 		applyPeopleGroupChanges();
+		servePeopleGroupPicker();
 
 		if (auto change = window_.consumeEventChange()) {
 			try {
