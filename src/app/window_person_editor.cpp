@@ -66,9 +66,10 @@ void Window::requestNewPersonEditor() {
 	resetFactForm();
 
 	personAttrForm_.reset();
+	personNotes_.clear();
 
 	editingAddressIndex_ = -1;
-	addrStateBuffer_[0] = addrCityBuffer_[0] = addrStateBuffer_[0] = addrPostalBuffer_[0] = addrCountryBuffer_[0] = '\0';
+	addrStreetBuffer_[0] = addrCityBuffer_[0] = addrStateBuffer_[0] = addrPostalBuffer_[0] = addrCountryBuffer_[0] = '\0';
 
 	personEventsFor_.clear();
 	personEvents_.clear();
@@ -122,6 +123,7 @@ void Window::requestEditPersonEditor(const gedcomx::Person& person) {
 	resetFactForm();
 
 	personAttrForm_.reset();
+	fillEditableNotes(personNotes_, person.conclusion.notes);
 
 	editingAddressIndex_ = -1;
 	addrStreetBuffer_[0] = addrCityBuffer_[0] = addrStateBuffer_[0] = addrPostalBuffer_[0] = addrCountryBuffer_[0] = '\0';
@@ -536,6 +538,10 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 				renderPersonEditorAddressesTab();
 				ImGui::EndTabItem();
 			}
+			if (ImGui::BeginTabItem("Notes")) {
+				renderEditableNotes(personNotes_);
+				ImGui::EndTabItem();
+			}
 			ImGui::EndTabBar();
 		}
 
@@ -557,6 +563,7 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 		if (ImGui::Button("Save")) {
 			gedcomx::Person result = workingPerson_;
 			result.sourceId = knownSources[selectedSourceIndex_].id;
+			result.conclusion.notes = collectNotes(personNotes_);
 			result.id = editingExistingPerson_ ? workingPerson_.id : idgen::generateLocalId("P_");
 
 			if (genderIndex_ >= 0 && genderIndex_ < IM_ARRAYSIZE(kGenderTypes))

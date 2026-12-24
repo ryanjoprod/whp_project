@@ -601,7 +601,9 @@ private:
 	int genderIndex_ = 2;  // 0=Female, 1=Male, 2=Unknown, 3=Other
 
 	AttributesForm personAttrForm_;
+	std::vector<EditableNote> personNotes_;
 	AttributesForm relAttrForm_;
+	std::vector<EditableNote> relNotes_;
 
 	int editingAddressIndex_ = -1;
 	char addrStreetBuffer_[128] = "";

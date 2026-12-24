@@ -456,6 +456,7 @@ void Window::requestNewRelationshipEditor(const gedcomx::Person* person1) {
     workingRelationship_ = gedcomx::Relationship{};
     resetRelFactForm();
     relAttrForm_.reset();
+    relNotes_.clear();
 
     for (int i = 0; i < 2; ++i) {
         personSearchBuffer_[i][0] = '\0';
@@ -493,6 +494,7 @@ void Window::requestEditRelationshipEditor(const gedcomx::Relationship& rel, con
     
     resetRelFactForm();
     relAttrForm_.reset();
+    fillEditableNotes(relNotes_, rel.conclusion.notes);
 
     showNewRelationshipModal_ = true;
 
@@ -529,6 +531,10 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
                 renderRelationshipEditorAttributesTab();
                 ImGui::EndTabItem();
             }
+            if (ImGui::BeginTabItem("Notes")) {
+                renderEditableNotes(relNotes_);
+                ImGui::EndTabItem();
+            }
             ImGui::EndTabBar();
         }
 
@@ -554,6 +560,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
             const std::string p2 = storage::stripRowKeyPrefix(personSearchResults_[1][selectedPersonIndex_[1]].id, relationshipSourceId_);
 
             out.couple = workingRelationship_;
+            out.couple.conclusion.notes = collectNotes(relNotes_);
             if (!editingExistingRelationship_)
                 out.couple.id = idgen::generateLocalId("R_");
             out.couple.type = "http://gedcomx.org/Couple";
