@@ -86,7 +86,6 @@ void App::openProject(const std::string& whoprojPath) {
 	window_.setCameraState(currentProject_->cameraOffsetX, currentProject_->cameraOffsetY, currentProject_->cameraZoom);
 	window_.setTreeLayout(currentProject_->settings.layout == "tree");
 	window_.setLastCitationId(currentProject_->settings.lastCitationId);
-	window_.setPeopleGroups({}, {});
 
 	if (!currentRootKey_.empty()) {
 		auto rootPerson = db_->loadPerson(currentRootKey_);
