@@ -128,28 +128,33 @@ void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std:
     const float centeringStrength = settings_.centeringStrength;
 
     std::unordered_map<std::string, ImVec2> forces;
-    for (const auto& person : people) forces[person.id] = ImVec2(0, 0);
+
+    // Look each node up once. The pair loop runs about n*n/2 times, too often for string lookups.
+    std::vector<ImVec2> points(people.size());
+    std::vector<ImVec2> push(people.size(), ImVec2(0, 0));
+    for (size_t i = 0; i < people.size(); ++i)
+        points[i] = nodePositions_[people[i].id];
 
     for (size_t i = 0; i < people.size(); ++i) {
         for (size_t j = i + 1; j < people.size(); ++j) {
-            ImVec2& posA = nodePositions_[people[i].id];
-            ImVec2& posB = nodePositions_[people[j].id];
+            const float dx = points[i].x - points[j].x;
+            const float dy = points[i].y - points[j].y;
+            const float distSq = std::max(dx * dx + dy * dy, 1.0f);
+            const float dist = std::sqrt(distSq);
 
-            float dx = posA.x - posB.x;
-            float dy = posA.y - posB.y;
-            float distSq = std::max(dx * dx + dy * dy, 1.0f);
-            float dist = std::sqrt(distSq);
+            const float force = repulsionStrength / distSq;
+            const float fx = (dx / dist) * force;
+            const float fy = (dy / dist) * force;
 
-            float force = repulsionStrength / distSq;
-            float fx = (dx / dist) * force;
-            float fy = (dy / dist) * force;
-
-            forces[people[i].id].x += fx;
-            forces[people[i].id].y += fy;
-            forces[people[j].id].x -= fx;
-            forces[people[j].id].y -= fy;
+            push[i].x += fx;
+            push[i].y += fy;
+            push[j].x -= fx;
+            push[j].y -= fy;
         }
     }
+
+    for (size_t i = 0; i < people.size(); ++i)
+        forces[people[i].id] = push[i];
 
     for (const auto& rel : relationships) {
         if (!nodePositions_.count(rel.person1Id) || !nodePositions_.count(rel.person2Id)) continue;
@@ -204,9 +209,9 @@ std::optional<ImVec2> Window::treeTargetOf(const std::string& id) const {
     auto it = treePoints_.find(id);
     if (it == treePoints_.end()) return std::nullopt;
     return ImVec2(static_cast<float>(it->second.x) * kTreeSpacingX, static_cast<float>(it->second.y) * kTreeSpacingY);
-};
+}
 
- // Tree layout: the positions come from whp::layoutTree. They are recomputed only when what they depend
+// Tree layout: the positions come from whp::layoutTree. They are recomputed only when what they depend
 // on changed (the people shown, their couple and parent links, or the root), and set on every node each frame.
 void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, bool animateFromCurrent) {
     whp::TreeLayoutInput input;
@@ -1331,7 +1336,8 @@ void Window::stepGraphLayout(const std::vector<gedcomx::Person>& people, const s
         }
     }
 
-    updateLayout(people, relationships);
+    for (int step = 0; step < settings_.graphStepsPerFrame; ++step)
+        updateLayout(people, relationships);
 
     if (!blending) {
         graphPhysics_.clear();

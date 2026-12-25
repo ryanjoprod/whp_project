@@ -11,6 +11,7 @@ namespace whp {
 		float restLength = 150.0f;
 		float damping = 0.85f;
 		float centeringStrength = 0.01f;
+		int graphStepsPerFrame = 8;  // physics steps per frame: high settles faster, costs more CPU
 		float lodZoomThreshold = 0.4f;
 		float layoutAnimationSeconds = 0.4f;  // Graph -> Tree slide; 0 = no animation
 	};

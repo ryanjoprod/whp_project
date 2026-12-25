@@ -233,6 +233,7 @@ void Window::renderSettingsPanel(int currentNeighborhoodDepth, size_t currentMax
         ImGui::SliderFloat("Rest Length", &settings_.restLength, 50.0f, 400.0f);
         ImGui::SliderFloat("Damping", &settings_.damping, 0.5f, 0.99f);
         ImGui::SliderFloat("Centering", &settings_.centeringStrength, 0.0f, 0.05f);
+        ImGui::SliderInt("Graph Speed", &settings_.graphStepsPerFrame, 1, 8);
 
         ImGui::Spacing();
         ImGui::Text("Rendering");
