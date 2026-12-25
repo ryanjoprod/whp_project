@@ -239,7 +239,7 @@ std::vector<gedcomx::Attribute> Window::collectAttributes(const std::vector<Edit
 	std::vector<gedcomx::Attribute> out;
 	for (const auto& row : attributes) {
 		if (row.type[0] == '\0' && row.value[0] == '\0') continue;  // an empty row is not an attribute
-		out.push_back({ row.id.empty() ? idgen::generateLocalId("AT_") : row.id, row.type, row.value });
+		out.push_back({ row.id.empty() ? whp::idgen::generateLocalId("AT_") : row.id, row.type, row.value });
 	}
 
 	return out;
@@ -410,7 +410,7 @@ void Window::renderCitationEditor(CitationEditorOwner owner, const std::vector<g
 				refId = gedcomx::bareCitationId(c.sourceId);  // whole source; its bare citation already exists
 			}
 			else {
-				if (c.id.empty()) c.id = idgen::generateLocalId("C_");
+				if (c.id.empty()) c.id = whp::idgen::generateLocalId("C_");
 				refId = c.id;
 				citationSaveResults_ = c;  // App saves it right away, before the person or relationship is saved
 				lastCitationId_ = refId;  // only a real citation is offered again, not a whole-source one

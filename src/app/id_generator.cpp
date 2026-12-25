@@ -3,7 +3,7 @@
 
 #include "id_generator.h"
 
-namespace idgen {
+namespace whp::idgen {
 	std::string generateLocalId(const std::string& prefix) {
 		static std::random_device rd;
 		static std::mt19937_64 rng(rd());

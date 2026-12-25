@@ -416,7 +416,7 @@ void Window::renderRelationshipEditorFactsTab() {
             workingRelationship_.facts[relEditingFactIndex_] = fact;
         }
         else {
-            fact.id = idgen::generateLocalId("F_");
+            fact.id = whp::idgen::generateLocalId("F_");
             workingRelationship_.facts.push_back(fact);
         }
         resetRelFactForm();
@@ -549,7 +549,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
             out.couple = workingRelationship_;
             out.couple.conclusion.notes = collectNotes(relNotes_);
             if (!editingExistingRelationship_)
-                out.couple.id = idgen::generateLocalId("R_");
+                out.couple.id = whp::idgen::generateLocalId("R_");
             out.couple.type = "http://gedcomx.org/Couple";
             out.couple.person1Id = p1;
             out.couple.person2Id = p2;
@@ -557,7 +557,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
             auto inputs = collectChildInputs(2, out.newPersons);
 
             auto plan = whp::planChildLinks(p1, p2, inputs, removedChildLinks_,
-                [] { return idgen::generateLocalId("R_"); });
+                [] { return whp::idgen::generateLocalId("R_"); });
             out.childLinks = std::move(plan.save);
             out.deleteLinksIds = std::move(plan.deleteIds);
 
@@ -660,7 +660,7 @@ void Window::renderChildrenEditor(const std::vector<gedcomx::SourceDescription>&
             const std::string parentId = storage::stripRowKeyPrefix(soloParent_.id, relationshipSourceId_);
             auto inputs = collectChildInputs(1, out.newPersons);
             auto plan = whp::planChildLinks(parentId, "", inputs, removedChildLinks_,
-                [] { return idgen::generateLocalId("R_"); });
+                [] { return whp::idgen::generateLocalId("R_"); });
             out.childLinks = std::move(plan.save);
             out.deleteLinksIds = std::move(plan.deleteIds);
                 

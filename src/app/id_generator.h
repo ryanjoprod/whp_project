@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace idgen
+namespace whp::idgen
 {
 	std::string generateLocalId(const std::string& prefix);
 }

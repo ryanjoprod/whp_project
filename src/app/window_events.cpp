@@ -299,7 +299,7 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 			const std::string myRole = whp::trimType(eventRoleBuffer_);
 			if (whp::findBuiltIn(eventRoleBuiltIns(), myRole).empty())
 				rememberCustomType("event_role", myRole);  // genuinely new: save it
-			if (e.id.empty()) e.id = idgen::generateLocalId("E_");
+			if (e.id.empty()) e.id = whp::idgen::generateLocalId("E_");
 			eventChangeResult_ = EventChange{ e, e.sourceId, eventEditorPersonKey_ };
 			showEventEditor_ = false;
 			ImGui::CloseCurrentPopup();

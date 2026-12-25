@@ -59,7 +59,7 @@ void Window::renderSourceEditor(SourceEditorOwner owner) {
 		if (ImGui::Button("OK")) {
 			gedcomx::SourceDescription src = workingSource_;  // keeps the id and the citation text we don't edit yet
 			const bool isNew = src.id.empty();
-			if (isNew) src.id = idgen::generateLocalId("S_");
+			if (isNew) src.id = whp::idgen::generateLocalId("S_");
 
 			if (src.titles.empty()) src.titles.push_back({ "", sourceTitleBuffer_ });
 			else src.titles[0].value = sourceTitleBuffer_;

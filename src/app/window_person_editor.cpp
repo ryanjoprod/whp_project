@@ -343,7 +343,7 @@ void Window::renderPersonEditorFactsTab() {
 			workingPerson_.facts[editingFactIndex_] = fact;
 		}
 		else {
-			fact.id = idgen::generateLocalId("F_");
+			fact.id = whp::idgen::generateLocalId("F_");
 			workingPerson_.facts.push_back(fact);
 		}
 
@@ -407,7 +407,7 @@ void Window::renderAttributesList(std::vector<gedcomx::Attribute>& attributes, A
 			attributes[form.editingIndex] = attr;
 		}
 		else {
-			attr.id = idgen::generateLocalId("AT_");
+			attr.id = whp::idgen::generateLocalId("AT_");
 			attributes.push_back(attr);
 		}
 
@@ -472,7 +472,7 @@ void Window::renderPersonEditorAddressesTab() {
 			workingPerson_.addresses[editingAddressIndex_] = addr;
 		}
 		else {
-			addr.id = idgen::generateLocalId("AD_");
+			addr.id = whp::idgen::generateLocalId("AD_");
 			workingPerson_.addresses.push_back(addr);
 		}
 
@@ -553,7 +553,7 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 			gedcomx::Person result = workingPerson_;
 			result.sourceId = knownSources[selectedSourceIndex_].id;
 			result.conclusion.notes = collectNotes(personNotes_);
-			result.id = editingExistingPerson_ ? workingPerson_.id : idgen::generateLocalId("P_");
+			result.id = editingExistingPerson_ ? workingPerson_.id : whp::idgen::generateLocalId("P_");
 
 			if (genderIndex_ >= 0 && genderIndex_ < IM_ARRAYSIZE(kGenderTypes))
 				result.gender = gedcomx::Gender{ kGenderTypes[genderIndex_] };

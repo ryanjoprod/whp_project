@@ -317,7 +317,7 @@ void Window::renderPlaceEditor(PlaceEditorOwner owner, const std::vector<gedcomx
 				rememberCustomType("place", p.type);  // genuinely new: save it
 			const bool isNew = p.id.empty();
 			if (p.id.empty())
-				p.id = idgen::generateLocalId("PL_");
+				p.id = whp::idgen::generateLocalId("PL_");
 			placeSaveResult_ = p;
 			if (isNew && owner != PlaceEditorOwner::App && owner != PlaceEditorOwner::List) {
 				pendingPlaceLinkOwner_ = owner;  // the fact that asked for it links it as soon as the place is known

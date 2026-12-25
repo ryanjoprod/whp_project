@@ -1109,7 +1109,7 @@ void App::run() {
 				std::string aggregateId;
 				if (existingA) aggregateId = *existingA;
 				else if (existingB) aggregateId = *existingB;
-				else aggregateId = idgen::generateLocalId("AGG_");
+				else aggregateId = whp::idgen::generateLocalId("AGG_");
 
 				// Parse each row-key back into (sourceId, localId) for linkPersons'
 				// expected shape.
