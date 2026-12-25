@@ -292,7 +292,7 @@ void Window::renderPlaceEditor(PlaceEditorOwner owner, const std::vector<gedcomx
 		if (ImGui::BeginTabBar("PlaceEditorTab")) {
 			auto tab = [&](const char* label, auto&& body) {
 				if (ImGui::BeginTabItem(label)) {
-					ImGui::BeginChild(label, ImVec2(560.0f, 240.0f));  // fixed size: the popup must not resize per tab
+					ImGui::BeginChild(label, ImVec2(560.0f, 0.0f), ImGuiChildFlags_AutoResizeY);  // as tal as its tab needs
 					body();
 					ImGui::EndChild();
 					ImGui::EndTabItem();

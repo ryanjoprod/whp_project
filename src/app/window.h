@@ -433,8 +433,8 @@ private:
 
 	// Modal Popup helpers
 	static constexpr float kPopupMargin = 16.0f;
-	bool beginModal(const char* name, bool* open, ImGuiWindowFlags flags = 0);  // BeginPopupModal that never grows past the window
-	void fitNextWindow(const char* name);  // cap the next window's size and pull its position inside the main window
+	bool beginModal(const char* name, bool* open, ImGuiWindowFlags flags = 0, float minWidth = 0.0f);  // BeginPopupModal that never grows past the window
+	void fitNextWindow(const char* name, float minWidth = 0.0f);  // cap the next window's size and pull its position inside the main window
 	void renderContextMenus(const std::vector<gedcomx::Person>& people);
 	// A menu item greyed out in the Aggregate view (merged people cannot be edited), with the usual tooltip.
 	// `enabled` is any extra condition. Returns true when it was clicked and is allowed.

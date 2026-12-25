@@ -317,7 +317,7 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 		if (ImGui::BeginTabBar("EventEditorTabs")) {
 			auto tab = [&](const char* label, auto&& body) {
 				if (ImGui::BeginTabItem(label)) {
-					ImGui::BeginChild(label, ImVec2(520.0f, 150.0f));  // fixed size: the popup must not resize per tab
+					ImGui::BeginChild(label, ImVec2(520.0f, 0.0f), ImGuiChildFlags_AutoResizeY);  // as tall as its tab needs
 					body();
 					ImGui::EndChild();
 					ImGui::EndTabItem();

@@ -134,14 +134,14 @@ SDL_HitTestResult SDLCALL Window::hitTestCallback(SDL_Window* window, const SDL_
 }
 
 // A popup in a small or snapped window gets a scrollbar instead of hanging off the edge
-void Window::fitNextWindow(const char* name) {
+void Window::fitNextWindow(const char* name, float minWidth) {
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	const float left = viewport->Pos.x + kPopupMargin;
 	const float top = viewport->Pos.y + kTitleBarHeight + kPopupMargin;
 	const float right = viewport->Pos.x + viewport->WorkSize.x - kPopupMargin;
 	const float bottom = viewport->Pos.y + viewport->WorkSize.y - kPopupMargin;
 
-	ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(right - left, bottom - top));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(minWidth, right - left), 0.0f), ImVec2(right - left, bottom - top));
 
 	// ImGui centers a popup only the first time it is ever shown and then keeps its position,
 	// so after the window shrinks it can sit past the edge. Pull it back inside every frame.
@@ -156,8 +156,8 @@ void Window::fitNextWindow(const char* name) {
 	}
 }
 
-bool Window::beginModal(const char* name, bool* open, ImGuiWindowFlags flags) {
-	fitNextWindow(name);
+bool Window::beginModal(const char* name, bool* open, ImGuiWindowFlags flags, float minWidth) {
+	fitNextWindow(name, minWidth);
 	return ImGui::BeginPopupModal(name, open, flags);
 }
 

@@ -513,7 +513,9 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
     }
 
     ImGui::SetNextWindowSize(ImVec2(640, 520), ImGuiCond_FirstUseEver);
-    if (beginModal("Relationship Editor", &showNewRelationshipModal_)) {
+    if (beginModal("Relationship Editor", &showNewRelationshipModal_, ImGuiWindowFlags_AlwaysAutoResize, 640.0f)) {
+        ImGui::PushItemWidth(416.0f);
+
         renderRelationshipEditorTopStrip(knownSources);
         ImGui::Separator();
 
@@ -591,6 +593,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
             ImGui::CloseCurrentPopup();
         }
 
+        ImGui::PopItemWidth();
         ImGui::EndPopup();
     }
 }
@@ -659,7 +662,9 @@ void Window::renderChildrenEditor(const std::vector<gedcomx::SourceDescription>&
     }
 
     ImGui::SetNextWindowSize(ImVec2(560, 460), ImGuiCond_FirstUseEver);
-    if (beginModal("Edit Children", &showChildrenEditor_)) {
+    if (beginModal("Edit Children", &showChildrenEditor_, ImGuiWindowFlags_AlwaysAutoResize, 560.0f)) {
+        ImGui::PushItemWidth(364.0f);
+
         ImGui::Text("Children of %s", soloParent_.primaryFullText().c_str());
         ImGui::Separator();
 
@@ -688,6 +693,7 @@ void Window::renderChildrenEditor(const std::vector<gedcomx::SourceDescription>&
             showChildrenEditor_ = false;
             ImGui::CloseCurrentPopup();
         }
+        ImGui::PopItemWidth();
         ImGui::EndPopup();
     }
 }

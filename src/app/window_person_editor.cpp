@@ -514,7 +514,9 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 	}
 
 	ImGui::SetNextWindowSize(ImVec2(480, 520), ImGuiCond_FirstUseEver);
-	if (beginModal("Person Editor", &showPersonEditor_)) {
+	if (beginModal("Person Editor", &showPersonEditor_, ImGuiWindowFlags_AlwaysAutoResize, 400.0f)) {
+		ImGui::PushItemWidth(312.0f);
+
 		renderPersonEditorTopStrip(knownSources);
 		ImGui::Separator();
 
@@ -606,6 +608,7 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 			ImGui::CloseCurrentPopup();
 		}
 
+		ImGui::PopItemWidth();
 		ImGui::EndPopup();
 	}
 
