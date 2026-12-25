@@ -9,6 +9,10 @@
 #include "app_paths.h"
 
 using whp::userDataFolder;
+using whp::IntRect;
+using whp::WindowState;
+using whp::Logger;
+using whp::LogLevel;
 
 namespace {
 	// Useable area of every connected monitor, primary FIRST (what fitRectToDisplays expects).

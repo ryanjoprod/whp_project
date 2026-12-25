@@ -119,13 +119,13 @@ struct GroupMemberChange {
 
 class Window {
 public:
-	explicit Window(const WindowState& saved = WindowState());
+	explicit Window(const whp::WindowState& saved = whp::WindowState());
 	~Window();																				   
 
 	Window(const Window&) = delete;
 	Window& operator=(const Window&) = delete;
 
-	WindowState captureWindowState();  // current normal rectangle and maximized flag, for savin at exit
+	whp::WindowState captureWindowState();  // current normal rectangle and maximized flag, for savin at exit
 	enum class ViewMode { AllSources, Aggregate, SingleSource };
 
 	bool isRunning() const;
@@ -422,7 +422,7 @@ private:
 	static constexpr int kMinWindowWidth = 720;
 	static constexpr int kMinWindowHeight = 420;
 	void updateNormalRect();
-	IntRect normalRect_;
+	whp::IntRect normalRect_;
 	bool maximized_ = false;
 
 	// Redraw functions
@@ -502,7 +502,7 @@ private:
 	void renderDetailsPanel(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, const std::vector<gedcomx::SourceDescription>& knownSources, const std::unordered_map<std::string, std::vector<std::string>>& aggregateSourceIds);
 
 	// Camera stuff
-	Camera camera_;
+	whp::Camera camera_;
 	bool needsRefit_ = true;  // set true whenever the visible node set changes
 	bool centerOnRoot_ = false;
 	std::string focusPersonId_;  // non-empyt while the camera is gliding to this person

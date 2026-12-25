@@ -5,6 +5,9 @@
 #include "id_generator.h"
 #include "storage/database.h"
 
+using whp::Logger;
+using whp::LogLevel;
+
 // --- Open Source File ---
 
 void Window::requestOpenFileDialog() {

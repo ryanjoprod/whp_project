@@ -10,6 +10,10 @@
 #include "window_state.h"
 
 using whp::userDataFolder;
+using whp::WindowState;
+using whp::deserializeWindowState;
+using whp::Logger;
+using whp::LogLevel;
 
 int main(int argc, char* argv[]) {
 	const auto dataFolder = userDataFolder();

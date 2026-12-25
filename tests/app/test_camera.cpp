@@ -4,6 +4,8 @@
 
 #include "camera.h"
 
+using whp::Camera;
+
 namespace {
 	Camera makeCamera(float zoom, ImVec2 offset) {
 		Camera camera;

@@ -23,6 +23,11 @@
 using whp::userDataFolder;
 using whp::AppSettings;
 using whp::deserializeAppSettings;
+using whp::WindowState;
+using whp::Project;
+using whp::deserializeProject;
+using whp::Logger;
+using whp::LogLevel;
 
 namespace fs = std::filesystem;
 

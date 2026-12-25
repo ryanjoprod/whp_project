@@ -15,13 +15,13 @@
 
 class App {
 public:
-	explicit App(const WindowState& windowState);
+	explicit App(const whp::WindowState& windowState);
 	void run();
 
 private:
 	std::string loadSourceFile(const std::string& filePath);
 
-	std::optional<Project> currentProject_;
+	std::optional<whp::Project> currentProject_;
 	std::unique_ptr<storage::Database> db_;	 // null until a project is open
 	Window window_;
 

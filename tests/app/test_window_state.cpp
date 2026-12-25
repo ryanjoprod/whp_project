@@ -2,6 +2,8 @@
 
 #include "window_state.h"
 
+using namespace whp;
+
 namespace {
 	const std::vector<IntRect> kOneScreen = { { 0, 0, 1920, 1080 } };
 	const std::vector<IntRect> kTwoScreens = { { 0, 0, 1920, 1080 },{ 1920, 0, 2560, 1440 } };
