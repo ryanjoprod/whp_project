@@ -8,6 +8,8 @@
 #include "logger.h"
 #include "app_paths.h"
 
+using whp::userDataFolder;
+
 namespace {
 	// Useable area of every connected monitor, primary FIRST (what fitRectToDisplays expects).
 	static std::vector<IntRect> useableDisplays() {

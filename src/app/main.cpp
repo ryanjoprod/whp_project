@@ -9,6 +9,8 @@
 #include "logger.h"
 #include "window_state.h"
 
+using whp::userDataFolder;
+
 int main(int argc, char* argv[]) {
 	const auto dataFolder = userDataFolder();
 	Logger::init(dataFolder / "whp_program.log");

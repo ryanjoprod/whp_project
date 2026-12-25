@@ -20,6 +20,8 @@
 
 #include "gedcomx/parser.h"
 
+using whp::userDataFolder;
+
 namespace fs = std::filesystem;
 
 App::App(const WindowState& windowState) : window_(windowState) {
