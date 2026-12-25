@@ -200,7 +200,13 @@ void Window::updateLayout(const std::vector<gedcomx::Person>& people, const std:
     }
 }
 
-// Tree layout: the positions come from whp::layoutTree. They are recomputed only when what they depend
+std::optional<ImVec2> Window::treeTargetOf(const std::string& id) const {
+    auto it = treePoints_.find(id);
+    if (it == treePoints_.end()) return std::nullopt;
+    return ImVec2(static_cast<float>(it->second.x) * kTreeSpacingX, static_cast<float>(it->second.y) * kTreeSpacingY);
+};
+
+ // Tree layout: the positions come from whp::layoutTree. They are recomputed only when what they depend
 // on changed (the people shown, their couple and parent links, or the root), and set on every node each frame.
 void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, bool animateFromCurrent) {
     whp::TreeLayoutInput input;
@@ -256,12 +262,6 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
         lastTreeInput_ = std::move(input);
     }
 
-    auto targetOf = [&](const std::string& id) -> std::optional<ImVec2> {
-        auto it = treePoints_.find(id);
-        if (it == treePoints_.end()) return std::nullopt;
-        return ImVec2(static_cast<float>(it->second.x) * kTreeSpacingX, static_cast<float>(it->second.y) * kTreeSpacingY);
-    };
-
     // Switching from Graph: every node slides from where it is to where the tree puts it. If the layout
     // changes in the middle of a slide, the slide retargets from where each node is NOW (no jump).
     layoutTween_.setDuration(settings_.layoutAnimationSeconds);
@@ -269,7 +269,7 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
     const bool retargetSlide = !unchanged && layoutTween_.active();
     if (startSlide || retargetSlide) {
         for (const auto& person : people) {
-            const auto target = targetOf(person.id);
+            const auto target = treeTargetOf(person.id);
             if (!target) continue;
             if (startSlide) {
                 auto current = nodePositions_.find(person.id);
@@ -286,7 +286,7 @@ void Window::applyTreeLayout(const std::vector<gedcomx::Person>& people, const s
     layoutAnimating_ = layoutTween_.active();
 
     for (const auto& person : people) {
-        const auto target = targetOf(person.id);
+        const auto target = treeTargetOf(person.id);
         if (!target) continue;
         if (auto slide = layoutTween_.value(person.id))
             nodePositions_[person.id] = ImVec2(slide->x, slide->y);
@@ -570,7 +570,7 @@ void Window::renderCanvas(
     // Tree mode: every family's elbow bar gets its own lane (height) in the gap between two rows, so bars
     // of different families that cross horizontally don't draw on top of each other.
     // Done in world units, so lanes don't change while you zoom or pan
-    if (layoutMode_ == LayoutMode::Tree && !layoutAnimating_) {
+    if (layoutMode_ == LayoutMode::Tree) {
         busFraction_.clear();
         longRoutes_.clear();
 
@@ -607,30 +607,30 @@ void Window::renderCanvas(
         // Who stands in each row, as the x-range the layout reserved for them
         std::map<int, std::vector<whp::Slot>> rowSlots;
         for (const auto& person : people) {
-            auto pos = nodePositions_.find(person.id);
-            if (pos == nodePositions_.end()) continue;
+            auto pos = treeTargetOf(person.id);
+            if (!pos) continue;
             auto widthIt = lastTreeInput_.personWidth.find(person.id);
             const double width = (widthIt != lastTreeInput_.personWidth.end() && widthIt->second > 0.0) ? widthIt->second : 1.0;
             const float half = static_cast<float>(width) * kTreeSpacingX * 0.5f;
-            rowSlots[rowOf(pos->second.y)].push_back({ pos->second.x - half, pos->second.x + half });
+            rowSlots[rowOf(pos->y)].push_back({ pos->x - half, pos->x + half });
         }
 
         for (const auto& rel : relationships) {
             if (rel.type != gedcomx::kParentChildType) continue;
-            auto it1 = nodePositions_.find(rel.person1Id);
-            auto it2 = nodePositions_.find(rel.person2Id);
-            if (it1 == nodePositions_.end() || it2 == nodePositions_.end()) continue;
-            const ImVec2 parent = it1->second;
-            const ImVec2 child = it2->second;
+            const auto parentTarget = treeTargetOf(rel.person1Id);
+            const auto childTarget = treeTargetOf(rel.person2Id);
+            if (!parentTarget || !childTarget) continue;
+            const ImVec2 parent = *parentTarget;
+            const ImVec2 child = *childTarget;
             if (child.y <= parent.y) continue;  // not an elbow
 
             // Same anchor rule as the drawing loop below: the couple's midpoint if the other parent is a partner
             float anchorX = parent.x;
             for (const auto& other : parentsOf[rel.person2Id]) {
                 if (other == rel.person1Id || !couplePairs.count({ rel.person1Id, other })) continue;
-                auto ot = nodePositions_.find(other);
-                if (ot == nodePositions_.end()) continue;
-                anchorX = (parent.x + ot->second.x) * 0.5f;
+                auto ot = treeTargetOf(other);
+                if (!ot) continue;
+                anchorX = (parent.x + ot->x) * 0.5f;
                 break;
             }
 

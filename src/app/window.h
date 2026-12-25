@@ -278,6 +278,7 @@ public:
 	std::map<std::string, whp::TreePoint> treePoints_;
 	anim::TweenGroup<std::string, anim::Vec2> layoutTween_;  // the Graph -> Tree slide (issue #20)
 	bool layoutAnimating_ = false;  // true while nodes are sliding: Tree lines are drawn straight until the ends
+	std::optional<ImVec2> treeTargetOf(const std::string& id) const;  // where the tree layout puts a person
 	bool treeWasShown_ = false;  // lets renderCanvas see the frame the layout switched to Tree
 	void applyTreeLayout(const std::vector<gedcomx::Person>& people, const std::vector<gedcomx::Relationship>& relationships, bool animateFromCurrent);
 	anim::Tween<float> graphBlend_;  // Tree -> Graph: 0 = the tree positions, 1 = the physics own
