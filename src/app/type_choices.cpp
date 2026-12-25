@@ -52,6 +52,21 @@ namespace whp {
 		return "";
 	}
 
+	std::vector<std::string> typeLabels(const TypeChoices& choices) {
+		std::vector<std::string> labels;
+		for (const auto& v : choices.values)
+			labels.push_back(gedcomx::formatTypeUri(v));
+
+		return labels;
+	}
+
+	std::string typeFromText(const std::vector<std::string>& builtIn, const std::string& text, const std::string& original) {
+		const std::string typed = trimType(text);
+		if (!original.empty() && typed == gedcomx::formatTypeUri(original)) return original;
+		const std::string found = findBuiltIn(builtIn, typed);
+		return found.empty() ? typed : found;
+}
+
 	const std::vector<std::string>& customTypeCategories() {
 		static const std::vector<std::string> v = { "person_fact", "relationship_fact", "event", "event_role", "place" };
 		return v;

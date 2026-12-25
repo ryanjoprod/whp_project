@@ -87,3 +87,20 @@ TEST_CASE("The categories are listed without repeats") {
 	const std::set<std::string> unique(cats.begin(), cats.end());
 	CHECK(unique.size() == cats.size());
 }
+
+TEST_CASE("typeLabels drops the GEDCOM X prefix") {
+	const auto c = whp::makeTypeChoices({ "http://gedcomx.org/Birth" }, { "Pilgrimage" });
+	CHECK(whp::typeLabels(c) == std::vector<std::string>{ "Birth", "Pilgrimage" });
+}
+
+TEST_CASE("typeFromText turns the box back into the stored value") {
+	const std::vector<std::string> builtIns = { "http://gedcomx.org/Birth" };
+	CHECK(whp::typeFromText(builtIns, " birth ", "") == "http://gedcomx.org/Birth");
+	CHECK(whp::typeFromText(builtIns, "Pilgrimage", "") == "Pilgrimage");
+	CHECK(whp::typeFromText(builtIns, " ", "") == "");
+}
+
+TEST_CASE("typeFromText keeps an imported type that was not changed") {
+	const std::vector<std::string> builtIns = { "http://gedcomx.org/Birth" };
+	CHECK(whp::typeFromText(builtIns, "Ordination", "http://gedcomx.org/Ordination") == "http://gedcomx.org/Ordination");
+}

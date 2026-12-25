@@ -616,8 +616,7 @@ private:
 	char addrPostalBuffer_[128] = "";
 	char addrCountryBuffer_[64] = "";
 
-	char factTypeCustomBuffer_[128] = "";
-	int selectedFactTypeIndex_ = 0;
+	char factTypeBuffer_[256] = "";
 	char factDateBuffer_[128] = "";
 	char factPlaceBuffer_[128] = "";
 	char factValueBuffer_[1024] = "";
@@ -678,8 +677,7 @@ private:
 	bool showNewRelationshipModal_ = false;
 	std::string relationshipSourceId_;  // set once Person 1 is picked; scopes Person 2's search 
 	int relEditingFactIndex_ = -1;
-	int relSelectedFactTypeIndex_ = 0;
-	char relFactTypeCustomBuffer_[256] = "";
+	char relFactTypeBuffer_[256] = "";
 	char relFactDateBuffer_[128] = "";
 	char relFactPlaceBuffer_[128] = "";
 	char relFactValueBuffer_[1024] = "";
@@ -877,15 +875,13 @@ private:
 	gedcomx::Event workingEvent_;  // loaded (row keeys) or new (empty id); keeps other people's roles
 	std::string eventEditorPersonKey_;
 	int eventMyRoleIndex_ = -1;  // index into workingEvent_.roles; -1 = this person is being added
-	int eventTypeIndex_ = 0;
-	char eventTypeCustomBuffer_[256] = "";
+	char eventTypeBuffer_[256] = "";
 	char eventDescriptionBuffer_[256] = "";
 	gedcomx::Date eventDate_;
 	char eventDateBuffer_[128] = "";
 	char eventPlaceBuffer_[128] = "";
 	std::string eventPlaceId_;
-	int eventRoleIndex_ = 0;
-	char eventRoleCustomBuffer_[256] = "";
+	char eventRoleBuffer_[256] = "";
 	char eventRoleDetailsBuffer_[256] = "";
 	std::vector<EditableNote> eventNotes_;
 

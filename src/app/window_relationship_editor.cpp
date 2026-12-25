@@ -80,8 +80,7 @@ namespace {
 void Window::resetRelFactForm() {
     relFactNotes_.clear();
     relEditingFactIndex_ = -1;
-    relSelectedFactTypeIndex_ = 0;
-    relFactTypeCustomBuffer_[0] = relFactDateBuffer_[0] = relFactPlaceBuffer_[0] = relFactValueBuffer_[0] = '\0';
+    relFactTypeBuffer_[0] = relFactDateBuffer_[0] = relFactPlaceBuffer_[0] = relFactValueBuffer_[0] = '\0';
     relFactDate_ = gedcomx::Date{};
     relFactPlaceId_.clear();
 }
@@ -346,8 +345,6 @@ std::vector<whp::ChildLinkInput> Window::collectChildInputs(int slotCount, std::
 void Window::renderRelationshipEditorFactsTab() {
     const std::vector<std::string> builtIns(std::begin(kRelFactTypes), std::end(kRelFactTypes));
     const whp::TypeChoices choices = typeChoicesFor("relationship_fact", builtIns);
-    if (relSelectedFactTypeIndex_ < 0 || relSelectedFactTypeIndex_ > choices.customEntryIndex())
-        relSelectedFactTypeIndex_ = 0;  // the list can shrink (a type deleted later)
 
     for (int i = 0; i < (int)workingRelationship_.facts.size(); ++i) {
         ImGui::PushID(i);
@@ -356,9 +353,7 @@ void Window::renderRelationshipEditorFactsTab() {
         ImGui::SameLine();
         if (ImGui::SmallButton("Edit")) {
             relEditingFactIndex_ = i;
-            relSelectedFactTypeIndex_ = whp::indexOfType(choices, fact.type);
-
-            whp::copyToBuffer(relFactTypeCustomBuffer_, fact.type.c_str());
+            whp::copyToBuffer(relFactTypeBuffer_, gedcomx::formatTypeUri(fact.type).c_str());
             whp::copyToBuffer(relFactDateBuffer_, fact.date.original.c_str());
             whp::copyToBuffer(relFactPlaceBuffer_, fact.place.original.c_str());
             whp::copyToBuffer(relFactValueBuffer_, fact.value.c_str());
@@ -380,19 +375,9 @@ void Window::renderRelationshipEditorFactsTab() {
 
     ImGui::Separator();
     ImGui::Text(relEditingFactIndex_ >= 0 ? "Edit Fact" : "Add Fact");
-    auto typeLabel = [&](int i) {
-        return i < choices.customEntryIndex() ? gedcomx::formatTypeUri(choices.values[i]) : std::string("Custom...");
-    };
-    if (ImGui::BeginCombo("Type", typeLabel(relSelectedFactTypeIndex_).c_str())) {
-        for (int i = 0; i < choices.count(); ++i)
-            if (ImGui::Selectable(typeLabel(i).c_str(), i == relSelectedFactTypeIndex_))
-                relSelectedFactTypeIndex_ = i;
-        ImGui::EndCombo();
-    }
-
-    const bool isCustomType = relSelectedFactTypeIndex_ == choices.customEntryIndex();
-    if (isCustomType)
-        ImGui::InputText("Custom Type", relFactTypeCustomBuffer_, sizeof(relFactTypeCustomBuffer_));
+    renderSuggestInput("##factType", relFactTypeBuffer_, sizeof(relFactTypeBuffer_), whp::typeLabels(choices), ImGui::CalcItemWidth());
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Type");
 
     if (renderDateInput("relFactDate", relFactDate_, relFactDateBuffer_, sizeof(relFactDateBuffer_), ImGui::CalcItemWidth()))
         openDateEditor(DateEditorTarget::RelationshipFact, relFactDate_);
@@ -417,19 +402,14 @@ void Window::renderRelationshipEditorFactsTab() {
     ImGui::TextUnformatted("Fact Notes");
     renderEditableNotes(relFactNotes_);
 
-    const std::string customText = whp::trimType(relFactTypeCustomBuffer_);
-    bool noCustomType = isCustomType && customText.empty();
-    ImGui::BeginDisabled(noCustomType);
+    const bool noType = whp::trimType(relFactTypeBuffer_).empty();
+    ImGui::BeginDisabled(noType);
     if (ImGui::Button(relEditingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
-        gedcomx::Fact base = relEditingFactIndex_ >= 0 ? workingRelationship_.facts[relEditingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion 
-        std::string chosenType = customText;
-        if (isCustomType) {
-            const std::string builtIn = whp::findBuiltIn(builtIns, customText);
-            if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
-            else rememberCustomType("relationship_fact", customText);  // genuinely new: save it
-        }
-        const std::string factType = isCustomType ? chosenType : choices.values[relSelectedFactTypeIndex_];
-        gedcomx::Fact fact = whp::factFromForm(base, factType, relFactDate_, relFactPlaceBuffer_, relFactPlaceId_, relFactValueBuffer_);
+        gedcomx::Fact base = relEditingFactIndex_ >= 0 ? workingRelationship_.facts[relEditingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion
+        const std::string relFactType = whp::typeFromText(builtIns, relFactTypeBuffer_, base.type);
+        if (whp::findBuiltIn(builtIns, relFactType).empty())
+            rememberCustomType("relationship_fact", relFactType);  // genuinely new: save it
+        gedcomx::Fact fact = whp::factFromForm(base, relFactType, relFactDate_, relFactPlaceBuffer_, relFactPlaceId_, relFactValueBuffer_);
         fact.conclusion.notes = collectNotes(relFactNotes_);
 
         if (relEditingFactIndex_ >= 0) {

@@ -30,6 +30,13 @@ namespace whp {
 	// built-in's own value; otherwise "". Compares the full value and its short form, ignoring case.
 	std::string findBuiltIn(const std::vector<std::string>& builtIn, const std::string& text);
 
+	// The words a suggest box offers: the choices without the "http://gedcomx.org/" prefix.
+	std::vector<std::string> typeLabels(const TypeChoices& choices);
+
+	// The value to store for what is in a type box. `original` is what was stored before (empty for
+	// a new one); a box that still shows it keeps it exactly.
+	std::string typeFromText(const std::vector<std::string>& builtIn, const std::string& text, const std::string& original);
+
 	// The categories the app uses for custom types, in the order the Custom Types list shows them.
 	const std::vector<std::string>& customTypeCategories();
 

@@ -19,8 +19,7 @@ namespace {
 		"http://gedcomx.org/Female",
 		"http://gedcomx.org/Male",
 		"http://gedcomx.org/Unknown",
-		"http://gedcomx.org/Other"
-	};
+		"http://gedcomx.org/Other" };
 }
 
 whp::TypeChoices Window::typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const {
@@ -41,10 +40,9 @@ void Window::rememberCustomType(const std::string& category, const std::string& 
 void Window::resetFactForm() {
 	factNotes_.clear();
 	editingFactIndex_ = -1;
-	factDateBuffer_[0] = factPlaceBuffer_[0] = factTypeCustomBuffer_[0] = factValueBuffer_[0] = '\0';
+	factDateBuffer_[0] = factPlaceBuffer_[0] = factTypeBuffer_[0] = factValueBuffer_[0] = '\0';
 	factDate_ = gedcomx::Date();
 	factPlaceId_.clear();
-	selectedFactTypeIndex_ = 0;
 }
 
 void Window::resetNameForm() {
@@ -272,8 +270,6 @@ void Window::renderPersonEditorNamesTab() {
 void Window::renderPersonEditorFactsTab() {
 	const std::vector<std::string> builtIns(std::begin(kFactTypes), std::end(kFactTypes));
 	const whp::TypeChoices choices = typeChoicesFor("person_fact", builtIns);
-	if (selectedFactTypeIndex_ < 0 || selectedFactTypeIndex_ > choices.customEntryIndex())
-		selectedFactTypeIndex_ = 0;  // the list can shrink (a type deleted later)
 
 	for (int i = 0; i < (int)workingPerson_.facts.size(); ++i) {
 		ImGui::PushID(i);
@@ -282,8 +278,7 @@ void Window::renderPersonEditorFactsTab() {
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Edit")) {
 			editingFactIndex_ = i;
-			selectedFactTypeIndex_ = whp::indexOfType(choices, fact.type);
-			whp::copyToBuffer(factTypeCustomBuffer_, fact.type.c_str());
+			whp::copyToBuffer(factTypeBuffer_, gedcomx::formatTypeUri(fact.type).c_str());
 			whp::copyToBuffer(factDateBuffer_, fact.date.original.c_str());
 			whp::copyToBuffer(factPlaceBuffer_, fact.place.original.c_str());
 			whp::copyToBuffer(factValueBuffer_, fact.value.c_str());
@@ -305,18 +300,10 @@ void Window::renderPersonEditorFactsTab() {
 
 	ImGui::Separator();
 	ImGui::Text(editingFactIndex_ >= 0 ? "Edit Fact" : "Add Fact");
-	auto typeLabel = [&](int i) {
-		return i < choices.customEntryIndex() ? gedcomx::formatTypeUri(choices.values[i]) : std::string("Custom...");
-	};
-	if (ImGui::BeginCombo("Type", typeLabel(selectedFactTypeIndex_).c_str())) {
-		for (int i = 0; i < choices.count(); ++i)
-			if (ImGui::Selectable(typeLabel(i).c_str(), i == selectedFactTypeIndex_))
-				selectedFactTypeIndex_ = i;
-		ImGui::EndCombo();
-	}
-	const bool isCustomType = selectedFactTypeIndex_ == choices.customEntryIndex();
-	if (isCustomType)
-		ImGui::InputText("Custom Type", factTypeCustomBuffer_, sizeof(factTypeCustomBuffer_));
+
+	renderSuggestInput("##factType", factTypeBuffer_, sizeof(factTypeBuffer_), whp::typeLabels(choices), ImGui::CalcItemWidth());
+	ImGui::SameLine();
+	ImGui::TextUnformatted("Type");
 
 	// the words can be typed (a text-only date); "..." opens the Date editor for the structured form
 	if (renderDateInput("factDate", factDate_, factDateBuffer_, sizeof(factDateBuffer_), ImGui::CalcItemWidth()))
@@ -342,18 +329,13 @@ void Window::renderPersonEditorFactsTab() {
 	ImGui::TextUnformatted("Fact Notes");
 	renderEditableNotes(factNotes_);
 
-	const std::string customText = whp::trimType(factTypeCustomBuffer_);
-	const bool noCustomType = isCustomType && customText.empty();
-	ImGui::BeginDisabled(noCustomType);
+	const bool noType = whp::trimType(factTypeBuffer_).empty();
+	ImGui::BeginDisabled(noType);
 	if (ImGui::Button(editingFactIndex_ >= 0 ? "Update Fact" : "Add Fact")) {
 		gedcomx::Fact base = editingFactIndex_ >= 0 ? workingPerson_.facts[editingFactIndex_] : gedcomx::Fact{};  // keeps id, value, conclusion
-		std::string chosenType = customText;
-		if (isCustomType) {
-			const std::string builtIn = whp::findBuiltIn(builtIns, customText);
-			if (!builtIn.empty()) chosenType = builtIn;  // typed a standard type: use the standard value
-			else rememberCustomType("person_fact", customText);  // genuinely new: save it
-		}
-		const std::string factType = isCustomType ? chosenType : choices.values[selectedFactTypeIndex_];
+		const std::string factType = whp::typeFromText(builtIns, factTypeBuffer_, base.type);
+		if (whp::findBuiltIn(builtIns, factType).empty())
+			rememberCustomType("person_fact", factType);  // genuinely new: save it
 		gedcomx::Fact fact = whp::factFromForm(base, factType, factDate_, factPlaceBuffer_, factPlaceId_, factValueBuffer_);
 		fact.conclusion.notes = collectNotes(factNotes_);
 

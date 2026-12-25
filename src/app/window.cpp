@@ -245,7 +245,7 @@ bool Window::renderSuggestInput(const char* id, char* buffer, size_t size, const
 	ImGui::PushID(id);
 
 	ImGui::SetNextItemWidth(width);
-	bool changed = ImGui::InputText("##input", buffer, size);
+	bool changed = ImGui::InputText("##input", buffer, size, ImGuiInputTextFlags_AutoSelectAll);
 	const bool active = ImGui::IsItemActive();
 	const bool activated = ImGui::IsItemActivated();  // true only on the frame the box gains focus
 	const ImVec2 below(ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y);
@@ -255,10 +255,12 @@ bool Window::renderSuggestInput(const char* id, char* buffer, size_t size, const
 		ImGui::OpenPopup("##suggest");
 
 	ImGui::SetNextWindowPos(below);
-	ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, 100.0f));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, 200.0f));
 	if (ImGui::BeginPopup("##suggest",
 		ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_ChildWindow)) {
-		const std::string needle = lowered(buffer);
+		std::string needle = lowered(buffer);
+		for (const auto& s : suggestions)
+			if (lowered(s) == needle) needle.clear();  // a whole choice in the box: show them all
 		int shown = 0;
 		for (const auto& s : suggestions) {
 			if (!needle.empty() && lowered(s).find(needle) == std::string::npos) continue;
@@ -270,7 +272,7 @@ bool Window::renderSuggestInput(const char* id, char* buffer, size_t size, const
 			}
 		}
 		if (shown == 0)
-			ImGui::TextDisabled("New type: saved when you press OK");
+			ImGui::TextDisabled("New type: it will be saved");
 		if (!active && !ImGui::IsWindowFocused())
 			ImGui::CloseCurrentPopup();  // the box lost focus and the lilst is not being used
 		ImGui::EndPopup();
