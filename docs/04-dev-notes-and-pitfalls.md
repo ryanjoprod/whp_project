@@ -72,6 +72,7 @@ Extract the raw string from `schema.h`, feed it to `sqlite3` line by line with `
 - ImGui remembers a window's position (popups are centered only on first use), so it never moves back when the main window shrinks. Clamp it yourself every frame (`Window::fitNextWindow`).
 - The event-watch redraw is only for the OS resize drag. The main loop must call `App::renderFrame()` each iteration; if only the watcher draws, the UI lags by seconds and goes black when the watcher is off.
 - Never call `SDL_RenderPresent` or `ImGui::NewFrame` from a window-event handler unless the redraw guard (`allowLiveRedraw_`) says the loop is between frames.
+- `imgui_stdlib.h` (the `std::string` text boxes) does not include `imgui.h`, so include it after `window.h`, or `IMGUI_API` is undefined and the errors are misleading. On Linux, `cmake/imgui.cmake` must compile `misc/cpp/imgui_stdlib.cpp` and add `misc/cpp` to the include path; vcpkg does both on Windows.
 
 ## Canvas, camera and reloads
 

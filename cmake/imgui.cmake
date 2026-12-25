@@ -23,10 +23,12 @@ else()
 		${imgui_src_SOURCE_DIR}/imgui_widgets.cpp
 		${imgui_src_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
 		${imgui_src_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+		${imgui_src_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
 	)
 	target_include_directories(imgui_backends SYSTEM PUBLIC
 		${imgui_src_SOURCE_DIR}
 		${imgui_src_SOURCE_DIR}/backends
+		${imgui_src_SOURCE_DIR}/misc/cpp
 	)
 	target_link_libraries(imgui_backends PUBLIC SDL3::SDL3-shared)
 	target_link_libraries(whp_imgui INTERFACE imgui_backends)

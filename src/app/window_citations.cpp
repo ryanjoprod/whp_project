@@ -3,7 +3,9 @@
 #include <cstring>
 
 #include "window.h"
+#include <imgui_stdlib.h>
 #include "id_generator.h"
+
 #include "gedcomx/citation.h"
 
 namespace {
@@ -170,7 +172,7 @@ void Window::openCitationEditor(CitationEditorOwner owner, const gedcomx::Citati
 void Window::renderEditableNotes(std::vector<EditableNote>& notes) {
 	for (int i = 0; i < (int)notes.size(); ++i) {
 		ImGui::PushID(i);
-		ImGui::InputTextMultiline("##note", notes[i].text, sizeof(notes[i].text), ImVec2(-FLT_MIN, 70.0f));
+		ImGui::InputTextMultiline("##note", &notes[i].text, ImVec2(-FLT_MIN, 70.0f));
 		bool removed = ImGui::SmallButton("Remove note");
 		ImGui::PopID();
 		if (removed) {
@@ -187,7 +189,7 @@ void Window::fillEditableNotes(std::vector<EditableNote>& out, const std::vector
 		EditableNote note;
 		note.lang = n.lang;
 		note.subject = n.subject;
-		whp::copyToBuffer(note.text, n.text.c_str());
+		note.text = n.text;
 		out.push_back(std::move(note));
 	}
 }
@@ -195,7 +197,7 @@ void Window::fillEditableNotes(std::vector<EditableNote>& out, const std::vector
 std::vector<gedcomx::Note> Window::collectNotes(const std::vector<EditableNote>& notes) {
 	std::vector<gedcomx::Note> out;
 	for (const auto& n : notes) {
-		if (n.text[0] == '\0') continue;  // an empty note is note a note
+		if (n.text.empty()) continue;  // an empty note is note a note
 		out.push_back({ n.lang, n.subject, n.text });
 	}
 

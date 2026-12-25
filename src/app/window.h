@@ -52,7 +52,7 @@ inline std::string lowered(std::string s) {
 struct EditableNote {
 	std::string lang;
 	std::string subject;  // kept as loaded; the UI only edits the text
-	char text[2048] = "";
+	std::string text;
 };
 
 enum class ReferencesKind { Source, Citation };
