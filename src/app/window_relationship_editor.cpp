@@ -78,6 +78,7 @@ namespace {
 }
 
 void Window::resetRelFactForm() {
+    relFactNotes_.clear();
     relEditingFactIndex_ = -1;
     relSelectedFactTypeIndex_ = 0;
     relFactTypeCustomBuffer_[0] = relFactDateBuffer_[0] = relFactPlaceBuffer_[0] = relFactValueBuffer_[0] = '\0';
@@ -363,6 +364,7 @@ void Window::renderRelationshipEditorFactsTab() {
             whp::copyToBuffer(relFactValueBuffer_, fact.value.c_str());
             relFactDate_ = fact.date;  // the whole date: formal form, calendar, quality and sort value
             relFactPlaceId_ = fact.place.descriptionId;
+            fillEditableNotes(relFactNotes_, fact.conclusion.notes);
         }
         ImGui::SameLine();
         bool removed = false;
@@ -412,6 +414,8 @@ void Window::renderRelationshipEditorFactsTab() {
     ImGui::SameLine();
     ImGui::TextUnformatted("Linked place");
     ImGui::InputText("Value", relFactValueBuffer_, sizeof(relFactValueBuffer_));
+    ImGui::TextUnformatted("Fact Notes");
+    renderEditableNotes(relFactNotes_);
 
     const std::string customText = whp::trimType(relFactTypeCustomBuffer_);
     bool noCustomType = isCustomType && customText.empty();
@@ -426,6 +430,7 @@ void Window::renderRelationshipEditorFactsTab() {
         }
         const std::string factType = isCustomType ? chosenType : choices.values[relSelectedFactTypeIndex_];
         gedcomx::Fact fact = whp::factFromForm(base, factType, relFactDate_, relFactPlaceBuffer_, relFactPlaceId_, relFactValueBuffer_);
+        fact.conclusion.notes = collectNotes(relFactNotes_);
 
         if (relEditingFactIndex_ >= 0) {
             workingRelationship_.facts[relEditingFactIndex_] = fact;

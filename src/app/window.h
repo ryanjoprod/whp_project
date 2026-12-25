@@ -602,8 +602,10 @@ private:
 
 	AttributesForm personAttrForm_;
 	std::vector<EditableNote> personNotes_;
+	std::vector<EditableNote> factNotes_;
 	AttributesForm relAttrForm_;
 	std::vector<EditableNote> relNotes_;
+	std::vector<EditableNote> relFactNotes_;
 
 	int editingAddressIndex_ = -1;
 	char addrStreetBuffer_[128] = "";
