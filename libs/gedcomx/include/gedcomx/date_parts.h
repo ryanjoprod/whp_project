@@ -26,9 +26,6 @@ struct DateParts {
   std::string text; // TextOnly: the words as written
 };
 
-// "" = fine, otherwise a sentence the editor can show
-std::string validateDateParts(const DateParts &parts);
-
 enum class CalendarChange { Relabeled, Converted, Widened, OutOfRange };
 
 struct CalendarConversion {

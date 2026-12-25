@@ -43,50 +43,6 @@ TEST_CASE("No sort value without a year or for calendars not converted yet") {
   CHECK(gedcomx::julianDayNumber({5760, 1, 1}, "Hebrew").has_value());
 }
 
-TEST_CASE("Validation catch impossible days, months, and orders") {
-  CHECK(gedcomx::validateDateParts(regular(1900, 2, 29)) !=
-        ""); // 1900 was not a leap year
-  CHECK(gedcomx::validateDateParts(regular(2000, 2, 20)) == "");
-  CHECK(gedcomx::validateDateParts(regular(1900, 4, 31)) != "");
-  CHECK(gedcomx::validateDateParts(regular(1900, 13, 1)) != "");
-  CHECK(gedcomx::validateDateParts(regular(1900, 0, 5)) !=
-        ""); // a day needs a month
-  CHECK(gedcomx::validateDateParts(regular(0, 5, 0)) !=
-        ""); // a month needs a year
-
-  auto julianLeap = regular(1900, 2, 29);
-  julianLeap.calendar = "Julian";
-  CHECK(gedcomx::validateDateParts(julianLeap) ==
-        ""); // but it was one in the Julian calendar
-}
-
-TEST_CASE("An empty date and text-only are valid; other kinds need a year") {
-  CHECK(gedcomx::validateDateParts(gedcomx::DateParts()) == "");
-
-  gedcomx::DateParts text;
-  text.kind = gedcomx::DateKind::TextOnly;
-  text.text = "Easter 1832";
-  CHECK(gedcomx::validateDateParts(text) == "");
-
-  gedcomx::DateParts about;
-  about.kind = gedcomx::DateKind::About;
-  CHECK(gedcomx::validateDateParts(about) != "");
-}
-
-TEST_CASE("A range or span must end after it starts") {
-  gedcomx::DateParts p;
-  p.kind = gedcomx::DateKind::Range;
-  p.start = {1910, 0, 0};
-  p.stop = {1900, 0, 0};
-  CHECK(gedcomx::validateDateParts(p) != "");
-
-  p.stop = {1910, 0, 0};
-  CHECK(gedcomx::validateDateParts(p) == ""); // the same year is allowed
-
-  p.stop = {0, 0, 0};
-  CHECK(gedcomx::validateDateParts(p) != ""); // an end is required
-}
-
 TEST_CASE("Text and formal dates for every kind") {
   gedcomx::DateParts p = regular(1900, 5, 5);
   CHECK(gedcomx::displayText(p) == "5 May 1900");
@@ -297,21 +253,6 @@ TEST_CASE("Hebrew month names appear in the text") {
   CHECK(gedcomx::displayText(hebrew(5784, 7, 1)) == second);
 }
 
-TEST_CASE("Hebrew dates are checked against the Hebrew calendar") {
-  CHECK(gedcomx::validateDateParts(hebrew(5785, 7, 29)).empty());
-  CHECK_FALSE(gedcomx::validateDateParts(hebrew(5785, 7, 30))
-                  .empty()); // Adar has 29 days
-  CHECK_FALSE(gedcomx::validateDateParts(hebrew(5785, 6, 1))
-                  .empty()); // no Adar I in a plain year
-  CHECK(gedcomx::validateDateParts(hebrew(5784, 6, 30))
-            .empty()); // Adar I has 30 days
-  CHECK_FALSE(gedcomx::validateDateParts(hebrew(5786, 2, 30))
-                  .empty()); // Cheshvan 586 has 29 days
-  CHECK(gedcomx::validateDateParts(hebrew(5783, 2, 30))
-            .empty()); // and 30 in 5783
-  CHECK_FALSE(gedcomx::validateDateParts(hebrew(5785, 14, 1)).empty());
-}
-
 TEST_CASE(
     "A Hebrew date gets a sort value, a bare year sorts as the new year") {
   const auto year = gedcomx::toDate(hebrew(5785));
@@ -322,13 +263,6 @@ TEST_CASE(
   CHECK(*later.sortValue > *year.sortValue);
 }
 
-TEST_CASE("A full date converts to the same day and back") {
-  const auto g = gedcomx::convertCalendar(hebrew(5785, 1, 1), "");
-  CHECK(same(g.parts.start, 2024, 10, 3));
-  CHECK(same(gedcomx::convertCalendar(g.parts, "Hebrew").parts.start, 5785, 1,
-             1));
-}
-
 TEST_CASE("Day numbers round trip in all three calendars") {
   for (const char *calendar : {"Gregorian", "Julian", "Hebrew"}) {
     for (long long jdn = 2450000; jdn < 2453000; ++jdn) {
@@ -337,22 +271,6 @@ TEST_CASE("Day numbers round trip in all three calendars") {
       REQUIRE(gedcomx::julianDayNumber(*date, calendar) == jdn);
     }
   }
-}
-
-TEST_CASE("A partial year becomes a Range; After uses the last day") {
-  const auto year = gedcomx::convertCalendar(hebrew(5785), "");
-  CHECK(year.parts.kind == gedcomx::DateKind::Range);
-  CHECK(same(year.parts.start, 2024, 10, 3));
-  CHECK(same(year.parts.stop, 2025, 9, 22));
-
-  auto after = hebrew(5785);
-  after.kind = gedcomx::DateKind::After;
-  CHECK(same(gedcomx::convertCalendar(after, "").parts.start, 2025, 9, 22));
-}
-
-TEST_CASE("A date before the Hebrew calendar is refused") {
-  const auto early = gedcomx::convertCalendar(regular(-4000, 1, 1), "Hebrew");
-  CHECK(early.change == gedcomx::CalendarChange::OutOfRange);
 }
 
 TEST_CASE("Islamic date match known days") {

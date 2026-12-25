@@ -7,4 +7,9 @@ namespace cal {
     int month = 0;
     int day = 0;
   };
+
+  // True when nothing at all is given.
+  inline bool isEmptySimple(const SimpleDate& d) {
+    return d.year == 0 && d.month == 0 && d.day == 0;
+  }
 }

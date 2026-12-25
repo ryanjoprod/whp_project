@@ -1,6 +1,7 @@
 #include <cstring>
 
 #include "window.h"
+#include "date_edit.h"
 
 #include "calendar/calendar.h"
 
@@ -93,20 +94,20 @@ void Window::convertDateEditorCalendar(int previousCalendar) {
   parts.calendar =
       previousCalendar == 0 ? "" : cal::calendarNames()[previousCalendar];
 
-  const gedcomx::CalendarConversion converted =
-      gedcomx::convertCalendar(parts, calendar);
+  const whp::CalendarConversion converted =
+      whp::convertCalendar(parts, calendar);
   dateCalendarNote_.clear();
-  if (converted.change == gedcomx::CalendarChange::OutOfRange) {
+  if (converted.change == whp::CalendarChange::OutOfRange) {
     dateCalendarNote_ = std::string("The ") +
                         cal::calendarNames()[dateCalendarIndex_] +
                         " calendar cannot express a date this early.";
     dateCalendarIndex_ = previousCalendar;
     return;
   }
-  if (converted.change == gedcomx::CalendarChange::Relabeled)
+  if (converted.change == whp::CalendarChange::Relabeled)
     return;
 
-  if (converted.change == gedcomx::CalendarChange::Widened) {
+  if (converted.change == whp::CalendarChange::Widened) {
     const bool isRange = converted.parts.kind == gedcomx::DateKind::Range ||
                          converted.parts.kind == gedcomx::DateKind::Span;
     dateCalendarNote_ = isRange ? "Converted to a range: a partial date covers "
@@ -163,7 +164,7 @@ std::optional<gedcomx::Date> Window::renderDateEditor(DateEditorTarget target) {
     }
 
     const gedcomx::DateParts parts = dateEditorParts();
-    const std::string error = gedcomx::validateDateParts(parts);
+    const std::string error = whp::validateDateParts(parts);
 
     ImGui::Separator();
     if (!error.empty()) {
