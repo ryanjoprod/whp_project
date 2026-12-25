@@ -182,8 +182,8 @@ public:
 	void toggleLogWindow() { showLogWindow_ = !showLogWindow_; }
 
 	// Physics Settings
-	void setPhysicsSettings(const AppSettings& settings) { settings_ = settings; }
-	AppSettings physicsSettings() const { return settings_; }
+	void setPhysicsSettings(const whp::AppSettings& settings) { settings_ = settings; }
+	whp::AppSettings physicsSettings() const { return settings_; }
 
 	// Settings Panel  
 	void renderSettingsPanel(int currentNeighborhoodDepth, size_t currentMaxVisibleNodes);
@@ -547,7 +547,7 @@ private:
 	void renderSwitchConfirmModal();
 
 	// App settings
-	AppSettings settings_;
+	whp::AppSettings settings_;
 	bool showSettingsPanel_ = false;
 	bool saveSettingsRequested_ = false;
 

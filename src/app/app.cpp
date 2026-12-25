@@ -21,6 +21,8 @@
 #include "gedcomx/parser.h"
 
 using whp::userDataFolder;
+using whp::AppSettings;
+using whp::deserializeAppSettings;
 
 namespace fs = std::filesystem;
 
