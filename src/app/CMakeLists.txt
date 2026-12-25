@@ -36,6 +36,7 @@ add_executable(app WIN32
   place_logic.cpp
   child_link_plan.cpp
 	window_people_groups.cpp
+	recent_projects.cpp
 )
 
 target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared whp_imgui)

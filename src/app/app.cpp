@@ -16,11 +16,28 @@
 #include "app_settings.h"
 #include "app_paths.h"
 #include "id_generator.h"
+#include "recent_projects.h"
+
 #include "gedcomx/parser.h"
 
 namespace fs = std::filesystem;
 
-App::App(const WindowState& windowState) : window_(windowState) {}
+App::App(const WindowState& windowState) : window_(windowState) {
+	std::ifstream file(userDataFolder() / "recent_projects.json");
+	if (file) {
+		std::string jsonText((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		recentProjects_ = whp::deserializeRecentProjects(jsonText);
+		window_.setRecentProjects(recentProjects_);
+	}
+}
+
+void App::rememberProject(const std::string& whprojPath) {
+	whp::addRecentProject(recentProjects_, whprojPath);
+	window_.setRecentProjects(recentProjects_);
+
+	std::ofstream out(userDataFolder() / "recent_projects.json");
+	out << whp::serializeRecentProjects(recentProjects_);
+}
 
 std::string App::projectFilePath() const {
 	if (!currentProject_) return "";
@@ -49,23 +66,24 @@ void App::newProject(const std::string& folderPath, const std::string& projectNa
 	loadPhysicsSettings();
 
 	saveProject();  // write the initial .whproj immediately
+	rememberProject(projectFilePath());
 }
 
-void App::openProject(const std::string& whoprojPath) {
+void App::openProject(const std::string& whprojPath) {
 	closeCurrentProject();
 
-	std::ifstream file(whoprojPath);
+	std::ifstream file(whprojPath);
 	if (!file) {
-		Logger::log(LogLevel::Error, "Failed to open project file: " + whoprojPath);
+		Logger::log(LogLevel::Error, "Failed to open project file: " + whprojPath);
 		return;
 	}
 
 	std::string jsonText((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-	std::string projectFolder = fs::path(whoprojPath).parent_path().string();
+	std::string projectFolder = fs::path(whprojPath).parent_path().string();
 
 	auto loaded = deserializeProject(jsonText, projectFolder);
 	if (!loaded) {
-		Logger::log(LogLevel::Error, "Failed to parse project file: " + whoprojPath);
+		Logger::log(LogLevel::Error, "Failed to parse project file: " + whprojPath);
 		return;
 	}
 
@@ -97,6 +115,7 @@ void App::openProject(const std::string& whoprojPath) {
 			currentRootKey_.clear();
 		}
 	}
+	rememberProject(whprojPath);
 }
 
 void App::saveProject() {

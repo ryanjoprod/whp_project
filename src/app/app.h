@@ -29,6 +29,8 @@ private:
 
 	void newProject(const std::string& folderPath, const std::string& projectName);
 	void openProject(const std::string& whprojPath);
+	std::vector<std::string> recentProjects_;  // saved in the user data folder, not in a project
+	void rememberProject(const std::string& whprojPath);
 	void saveProject();
 	void backUpProject(const std::string& destinationFolder);
 	void closeCurrentProject();

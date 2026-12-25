@@ -1,3 +1,5 @@
+#include <filesystem>
+
 #include "window.h"
 
 void Window::renderTitleBarAndMenu(const std::vector<gedcomx::SourceDescription>& knownSources) {
@@ -23,6 +25,18 @@ void Window::renderTitleBarAndMenu(const std::vector<gedcomx::SourceDescription>
             }
             if (ImGui::MenuItem("Open Project...")) {
                 requestOpenProjectDialog();
+            }
+            if (ImGui::BeginMenu("Open Recent", !recentProjects_.empty())) {
+                for (const auto& path : recentProjects_) {
+                    std::error_code ec;
+                    const bool exists = std::filesystem::exists(std::u8string(path.begin(), path.end()), ec);
+                    if (ImGui::MenuItem(path.c_str(), nullptr, false, exists)) {
+                        std::lock_guard<std::mutex> lock(openProjectMutex_);
+                        pendingOpenProjectPath_ = path;  // same route as  the file dialog
+                    }
+                
+                }
+                ImGui::EndMenu();
             }
             if (ImGui::MenuItem("Save Project...")) {
                 requestSaveProject();

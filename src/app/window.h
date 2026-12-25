@@ -154,6 +154,7 @@ public:
 	void requestOpenProjectDialog();
 	std::optional<std::string> consumeOpenProjectRequest();
 	void setProjectOpen(bool open) { projectOpen_ = open; }
+	void setRecentProjects(const std::vector<std::string>& paths) { recentProjects_ = paths; }
 	void requestNewProjectDialog();
 	std::optional<std::pair<std::string, std::string>> consumeNewProjectRequest();
 	void requestSaveProject() { saveProjectRequested_ = true; }
@@ -520,6 +521,7 @@ private:
 	std::optional<std::string> pendingOpenProjectPath_;
 	static void handleOpenProjectDialogResult(void* usedata, const char* const* filelist, int filter);
 	bool projectOpen_ = false;
+	std::vector<std::string> recentProjects_;  // File -> Open Recent, newest first
 
 	// New Projet (folder dialog, then a name-prompt modal)
 	std::mutex newProjectFolderMutex_;

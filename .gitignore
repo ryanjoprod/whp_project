@@ -36,3 +36,6 @@ Thumbs.db
 # Claude related files
 CLAUDE.md
 .claude
+
+# Fake Neovim saves
+\[Preview\]
