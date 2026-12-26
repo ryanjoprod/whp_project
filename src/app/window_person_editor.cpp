@@ -311,20 +311,13 @@ void Window::renderPersonEditorFactsTab() {
 	ImGui::SameLine();
 	ImGui::TextUnformatted("Date");
 
-	ImGui::InputText("Place", factPlaceBuffer_, sizeof(factPlaceBuffer_));  // what the source says
-	if (renderPlacePicker("##factPlace", factPlaceId_, nullptr, ImGui::CalcItemWidth() - 60.0f)) {
-		if (factPlaceBuffer_[0] == '\0')
-			whp::copyToBuffer(factPlaceBuffer_, placeTitleById(factPlaceId_).c_str());
-	}
-	applyPendingPlaceLink(PlaceEditorOwner::Person, factPlaceId_, factPlaceBuffer_, sizeof(factPlaceBuffer_));
-	ImGui::SameLine(0.0f, 4.0f);
-	ImGui::BeginDisabled(factPlaceId_.empty());
-	if (ImGui::SmallButton("Unlink")) factPlaceId_.clear();
-	ImGui::EndDisabled();
-	ImGui::SameLine(0.0f, 4.0f);
-	if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Person, nullptr);
+	if (renderPlaceInput("factPlace", factPlaceBuffer_, sizeof(factPlaceBuffer_), ImGui::CalcItemWidth()))
+		openPlaceChooser(PlaceEditorOwner::Person, factPlaceId_);
 	ImGui::SameLine();
-	ImGui::TextUnformatted("Linked place");
+	ImGui::TextUnformatted("Place");
+	if (!factPlaceId_.empty())
+		ImGui::TextDisabled("Linked: %s", placeTitleById(factPlaceId_).c_str());
+
 	ImGui::InputText("Value", factValueBuffer_, sizeof(factValueBuffer_));
 	ImGui::TextUnformatted("Fact Notes");
 	renderEditableNotes(factNotes_);
@@ -535,7 +528,7 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 		}
 
 		renderCitationEditor(CitationEditorOwner::Person, knownSources);
-		renderPlaceEditor(PlaceEditorOwner::Person, knownSources);
+		renderPlaceChooser(PlaceEditorOwner::Person, factPlaceId_, factPlaceBuffer_, sizeof(factPlaceBuffer_), knownSources);
 		if (auto picked = renderDateEditor(DateEditorTarget::PersonFact)) {
 			factDate_ = *picked;
 			whp::copyToBuffer(factDateBuffer_, picked->original.c_str());

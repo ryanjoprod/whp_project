@@ -384,20 +384,13 @@ void Window::renderRelationshipEditorFactsTab() {
     ImGui::SameLine();
     ImGui::TextUnformatted("Date");
 
-    ImGui::InputText("Place", relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_));  // what the source says
-    if (renderPlacePicker("##relFactPlace", relFactPlaceId_, nullptr, ImGui::CalcItemWidth() - 60.0f)) {
-        if (relFactPlaceBuffer_[0] == '\0')
-            whp::copyToBuffer(relFactPlaceBuffer_, placeTitleById(relFactPlaceId_).c_str());
-    }
-    applyPendingPlaceLink(PlaceEditorOwner::Relationship, relFactPlaceId_, relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_));
-    ImGui::SameLine(0.0f, 4.0f);
-    ImGui::BeginDisabled(relFactPlaceId_.empty());
-    if (ImGui::SmallButton("Unlink")) relFactPlaceId_.clear();
-    ImGui::EndDisabled();
-    ImGui::SameLine(0.0f, 4.0f);
-    if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Relationship, nullptr);
+    if (renderPlaceInput("relFactPlace", relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_), ImGui::CalcItemWidth()))
+        openPlaceChooser(PlaceEditorOwner::Relationship, relFactPlaceId_);
     ImGui::SameLine();
-    ImGui::TextUnformatted("Linked place");
+    ImGui::TextUnformatted("Place");
+    if (!relFactPlaceId_.empty())
+        ImGui::TextDisabled("Linked: %s", placeTitleById(relFactPlaceId_).c_str());
+
     ImGui::InputText("Value", relFactValueBuffer_, sizeof(relFactValueBuffer_));
     ImGui::TextUnformatted("Fact Notes");
     renderEditableNotes(relFactNotes_);
@@ -527,7 +520,7 @@ void Window::renderRelationshipEditor(const std::vector<gedcomx::SourceDescripti
 
         if (personEditorForChild_) renderPersonEditor(knownSources);  // Person Editor loading
         renderCitationEditor(CitationEditorOwner::Relationship, knownSources);
-        renderPlaceEditor(PlaceEditorOwner::Relationship, knownSources);
+        renderPlaceChooser(PlaceEditorOwner::Relationship, relFactPlaceId_, relFactPlaceBuffer_, sizeof(relFactPlaceBuffer_), knownSources);
         if (auto picked = renderDateEditor(DateEditorTarget::RelationshipFact)) {
             relFactDate_ = *picked;
             whp::copyToBuffer(relFactDateBuffer_, picked->original.c_str());

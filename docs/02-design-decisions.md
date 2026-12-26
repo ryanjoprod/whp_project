@@ -70,6 +70,7 @@ Each entry: decision, then the reason. Revisit only with a migration plan.
 66. **`date_parts` holds the format; date editing lives in the app (issue #47); this updates decision 57.** `DateParts`, `toDate`, `fromDate`, `displayText` and `formalDate` stay in `gedcomx`, because the parser and storage need the format. `validateDateParts` and `convertCalendar` (now `whp::`) moved to `src/app/date_edit`, because only the Date editor uses them: one returns its messages and the other depends on it. `isEmptySimple` moved to `cal` in `simple_date.h`, since both sides need it.
 67. Graph speed. The Graph view runs several physics steps per frame ("Graph Speed" setting). A much larger time step was unstable with high damping. The repulsion loop reads positions from a vector, because string lookups per pair made debug builds stutter.
 68. Bus lanes from tree targets. Bus lanes and long-link routes are computed from the tree's target positions, not the positions on screen, so they are ready on the first frame of the Graph to Tree slide.
+69. Place input matches Date input. Fact and event forms use a text box for the source's words and a ... button for the linked place. The popup edits a copy that is applied on OK. It hosts the Place Editor so the two modals nest. A "Linked:" line keeps the link visible on the form.
 
 ## Main window (Phases 1-3 done)
 

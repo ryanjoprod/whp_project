@@ -238,21 +238,12 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 		ImGui::SameLine();
 		ImGui::TextUnformatted("Date");
 
-		ImGui::SetNextItemWidth(260.0f);
-		ImGui::InputText("Place", eventPlaceBuffer_, sizeof(eventPlaceBuffer_));  // what the source says
-		if (renderPlacePicker("#eventPlace", eventPlaceId_, nullptr, 200.0f)) {
-			if (eventPlaceBuffer_[0] == '\0')
-				copyText(eventPlaceBuffer_, sizeof(eventPlaceBuffer_), placeTitleById(eventPlaceId_));
-		}
-		applyPendingPlaceLink(PlaceEditorOwner::Event, eventPlaceId_, eventPlaceBuffer_, sizeof(eventPlaceBuffer_));
-		ImGui::SameLine(0.0f, 4.0f);
-		ImGui::BeginDisabled(eventPlaceId_.empty());
-		if (ImGui::SmallButton("Unlink")) eventPlaceId_.clear();
-		ImGui::EndDisabled();
-		ImGui::SameLine(0.0f, 4.0f);
-		if (ImGui::SmallButton("New...")) openPlaceEditor(PlaceEditorOwner::Event, nullptr);
+		if (renderPlaceInput("eventPlace", eventPlaceBuffer_, sizeof(eventPlaceBuffer_), 260.0f))
+			openPlaceChooser(PlaceEditorOwner::Event, eventPlaceId_);
 		ImGui::SameLine();
-		ImGui::TextUnformatted("Linked place");
+		ImGui::TextUnformatted("Place");
+		if (!eventPlaceId_.empty())
+			ImGui::TextDisabled("Linked: %s", placeTitleById(eventPlaceId_).c_str());
 
 		const whp::TypeChoices roleChoices = typeChoicesFor("event_role", eventRoleBuiltIns());
 		renderSuggestInput("##eventRole", eventRoleBuffer_, sizeof(eventRoleBuffer_), whp::typeLabels(roleChoices), 260.0f);
@@ -317,7 +308,7 @@ void Window::renderEventEditor(const std::vector<gedcomx::SourceDescription>& kn
 			copyText(eventDateBuffer_, sizeof(eventDateBuffer_), picked->original);
 		}
 		renderCitationEditor(CitationEditorOwner::Event, knownSources);
-		renderPlaceEditor(PlaceEditorOwner::Event, knownSources);
+		renderPlaceChooser(PlaceEditorOwner::Event, eventPlaceId_, eventPlaceBuffer_, sizeof(eventPlaceBuffer_), knownSources);
 
 		ImGui::EndPopup();
 	}

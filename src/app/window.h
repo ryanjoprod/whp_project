@@ -825,7 +825,16 @@ private:
 	PlaceEditorOwner placeEditorOwner_ = PlaceEditorOwner::None;
 	PlaceEditorOwner pendingPlaceLinkOwner_ = PlaceEditorOwner::None;
 	std::string pendingPlaceLinkId_;  // a place just created from a fact; linked once App has saved it (issue #13)
-	void applyPendingPlaceLink(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t size);
+	void applyPendingPlaceLink(PlaceEditorOwner owner, std::string& placeId);
+
+	// The "Linked Place" popup, opened by the "..." next to a Place box
+	PlaceEditorOwner placeChooserOwner_ = PlaceEditorOwner::None;
+	bool showPlaceChooser_ = false;
+	std::string chooserPlaceId_;  // the choice in the popup; copied to the form on OK
+	static bool renderPlaceInput(const char* id, char* buffer, size_t bufferSize, float width);
+	void openPlaceChooser(PlaceEditorOwner owner, const std::string& placeId);
+	void renderPlaceChooser(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t bufferSize, const std::vector<gedcomx::SourceDescription>& knownSources);
+
 	bool showPlaceEditor_ = false;
 	gedcomx::PlaceDescription workingPlace_;  // empty id = a new place; keeps what the editor does not show
 	std::optional<gedcomx::PlaceDescription> placeSaveResult_;

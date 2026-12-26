@@ -157,14 +157,69 @@ bool Window::renderPlacePicker(const char* id, std::string& placeId, const std::
 	return picked;
 }
 
-void Window::applyPendingPlaceLink(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t size) {
+void Window::applyPendingPlaceLink(PlaceEditorOwner owner, std::string& placeId) {
 	if (pendingPlaceLinkOwner_ != owner || pendingPlaceLinkId_.empty()) return;
-	if (placeIndex_.find(pendingPlaceLinkId_) == placeIndex_.end()) return;  // App has not saved it yet; try next frame
+	if (placeIndex_.find(pendingPlaceLinkId_) == placeIndex_.end()) return;  // App has not saved it eyt; try next frame
 	placeId = pendingPlaceLinkId_;
-	if (buffer[0] == '\0')
-		copyText(buffer, size, placeTitleById(placeId));  // same rule as picking one
 	pendingPlaceLinkId_.clear();
 	pendingPlaceLinkOwner_ = PlaceEditorOwner::None;
+}
+
+// A text box (what the source says) plus a "..." button. Returns true on the frame "..." is pressed
+bool Window::renderPlaceInput(const char* id, char* buffer, size_t bufferSize, float width) {
+	ImGui::PushID(id);
+	ImGui::SetNextItemWidth(width - 34.0f);
+	ImGui::InputTextWithHint("##text", "place", buffer, bufferSize);
+	ImGui::SameLine(0.0f, 4.0f);
+	const bool open = ImGui::Button("...");
+	ImGui::PopID();
+	return open;
+}
+
+void Window::openPlaceChooser(PlaceEditorOwner owner, const std::string& placeId) {
+	placeChooserOwner_ = owner;
+	showPlaceChooser_ = true;
+	chooserPlaceId_ = placeId;
+	placeParentFilterBuffer_[0] = '\0';
+}
+
+void Window::renderPlaceChooser(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t bufferSize, const std::vector<gedcomx::SourceDescription>& knownSources) {
+	if (placeChooserOwner_ != owner) return;  // only the form that asked for it renders it
+
+	if (showPlaceChooser_ && !ImGui::IsPopupOpen("Linked Place")) {
+		ImGui::OpenPopup("Linked Place");
+	}
+
+	if (beginModal("Linked Place", &showPlaceChooser_, ImGuiWindowFlags_AlwaysAutoResize)) {
+		applyPendingPlaceLink(owner, chooserPlaceId_);  // a place made with "New..." gets selected
+
+		renderPlacePicker("##linkedPlace", chooserPlaceId_, nullptr, 320.0f);
+		ImGui::SameLine();
+		if (ImGui::Button("New...")) openPlaceEditor(owner, nullptr);
+		ImGui::SameLine();
+		ImGui::BeginDisabled(chooserPlaceId_.empty());
+		if (ImGui::Button("Unlink")) chooserPlaceId_.clear();
+		ImGui::EndDisabled();
+
+		ImGui::Separator();
+		if (ImGui::Button("OK")) {
+			placeId = chooserPlaceId_;
+			if (buffer[0] == '\0' && !placeId.empty())
+				copyText(buffer, bufferSize, placeTitleById(placeId));  // never overwrite the source's words
+			showPlaceChooser_ = false;
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Cancel")) {
+			showPlaceChooser_ = false;
+			ImGui::CloseCurrentPopup();
+		}
+
+		renderPlaceEditor(owner, knownSources);  // inside this popup, so the two modals nest
+		ImGui::EndPopup();
+	}
+
+	if (!showPlaceChooser_) placeChooserOwner_ = PlaceEditorOwner::None;
 }
 
 // --- Tabs ---
