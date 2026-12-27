@@ -12,6 +12,7 @@
 #include <cctype>
 #include <atomic>
 #include <cstdio>
+#include <set>
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -327,13 +328,17 @@ public:
 		openPlaceEditor(PlaceEditorOwner::App, nullptr);
 	}
 
-	void setPeopleGroups(std::vector<storage::PeopleGroup> groups, std::unordered_map<std::string, std::vector<long long>> groupsOf) {
+	void setPeopleGroups(std::vector<storage::PeopleGroup> groups, std::unordered_map<std::string, std::vector<long long>> groupsOf, std::unordered_map<std::string, std::vector<long long>> addedTo) {
 		peopleGroups_ = std::move(groups);
 		personGroups_ = std::move(groupsOf);
+		addedToGroups_ = std::move(addedTo);
 	}
 	void requestPeopleGroups() {
 		showPeopleGroups_ = true;
 		editGroup({});
+	}
+	std::vector<GroupMemberChange> consumePersonGroupChanges() {
+		return std::exchange(personGroupChanges_, {});
 	}
 	std::optional<storage::PeopleGroup> consumePeopleGroupSave() {
 		return std::exchange(pendingGroupSave_, std::nullopt);
@@ -809,6 +814,13 @@ private:
 	void renderPeopleGroups();
 	void renderGroupPeople();
 	std::unordered_map<std::string, std::vector<long long>> personGroups_;  // person key -> group ids
+	// The Person editor's Group tab. Ticks are applied on Save
+	std::unordered_map<std::string, std::vector<long long>> addedToGroups_;  // person key -> groups they were added to by hand
+	std::set<long long> editGroups_;  // ticked in the editor
+	std::set<long long> editGroupsBefore_;  // ticked when it opened
+	std::vector<GroupMemberChange> personGroupChanges_;  // for App to apply after it saves the person
+	void loadEditorGroups(const std::string& personKey);
+	void renderPersonEditorGroupsTab();
 
 	char groupSearchBuffer_[128] = "";
 	std::vector<gedcomx::Person> groupSearchResults_;

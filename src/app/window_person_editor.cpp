@@ -51,6 +51,55 @@ void Window::resetNameForm() {
 	nameTitleBuffer_[0] = nameNicknameBuffer_[0] = nameCallNameBuffer_[0] = '\0';
 }
 
+void Window::loadEditorGroups(const std::string& personKey) {
+	editGroupsBefore_.clear();
+	const auto it = addedToGroups_.find(personKey);
+	if (it != addedToGroups_.end())
+		editGroupsBefore_.insert(it->second.begin(), it->second.end());
+	editGroups_ = editGroupsBefore_;
+}
+
+void Window::renderPersonEditorGroupsTab() {
+	if (personEditorForChild_) {
+		ImGui::TextDisabled("Save the child first, then edit them to add groups.");
+		return;
+	}
+	if (peopleGroups_.empty()) {
+		ImGui::TextDisabled("This project has no people groups yet.");
+		return;
+	}
+
+	const std::string personKey = editingExistingPerson_ ? workingPerson_.sourceId + ":" + workingPerson_.id : "";
+	const auto member = personGroups_.find(personKey);  // everyone in a group, however they got there
+
+	for (const auto& group : peopleGroups_) {
+		ImGui::PushID(static_cast<int>(group.id));
+
+		// A member without being added by hand: ticked and locked
+		const char* why = nullptr;
+		if (editGroupsBefore_.count(group.id) == 0) {
+			if (!personKey.empty() && group.founderKey == personKey)
+				why = "founder";
+			else if (member != personGroups_.end() && std::find(member->second.begin(), member->second.end(), group.id) != member->second.end())
+				why = "by descent or a linked record";
+		}
+
+		bool ticked = why != nullptr || editGroups_.count(group.id) > 0;
+		ImGui::BeginDisabled(why != nullptr);
+		if (ImGui::Checkbox(group.name.c_str(), &ticked)) {
+			if (ticked) editGroups_.insert(group.id);
+			else editGroups_.erase(group.id);
+		}
+		ImGui::EndDisabled();
+
+		if (why) {
+			ImGui::SameLine();
+			ImGui::TextDisabled("(%s)", why);
+		}
+		ImGui::PopID();
+	}
+}
+
 void Window::requestNewPersonEditor() {
 	personEditorForChild_ = false;
 	workingPerson_ = gedcomx::Person{};
@@ -74,6 +123,7 @@ void Window::requestNewPersonEditor() {
 	personEvents_.clear();
 	eventPersonNames_.clear();
 
+	loadEditorGroups("");  // a new person is in no group
 	showPersonEditor_ = true;
 }
 
@@ -131,6 +181,7 @@ void Window::requestEditPersonEditor(const gedcomx::Person& person) {
 	personEvents_.clear();
 	eventPersonNames_.clear();
 	pendingPersonEventsRequest_ = person.id;  // the row key, as loaded
+	loadEditorGroups(person.id);
 
 	showPersonEditor_ = true;
 }
@@ -520,6 +571,10 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 				renderPersonEditorAddressesTab();
 				ImGui::EndTabItem();
 			}
+			if (ImGui::BeginTabItem("Group")) {
+				renderPersonEditorGroupsTab();
+				ImGui::EndTabItem();
+			}
 			if (ImGui::BeginTabItem("Notes")) {
 				renderEditableNotes(personNotes_);
 				ImGui::EndTabItem();
@@ -571,6 +626,12 @@ void Window::renderPersonEditor(const std::vector<gedcomx::SourceDescription>& k
 			}
 			else {
 				personEditResult_ = std::make_pair(result, result.sourceId);
+				const std::string personKey = result.sourceId + ":" + result.id;
+				personGroupChanges_.clear();
+				for (long long id : editGroups_)
+					if (editGroupsBefore_.count(id) == 0) personGroupChanges_.push_back({ id, personKey, true });
+				for (long long id : editGroupsBefore_)
+					if (editGroups_.count(id) == 0) personGroupChanges_.push_back({ id, personKey, false });
 			}
 			showPersonEditor_ = false;
 			ImGui::CloseCurrentPopup();

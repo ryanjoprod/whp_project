@@ -202,7 +202,7 @@ void App::closeCurrentProject() {
 	window_.setKnownCitations(knownCitations_);
 	window_.setKnownPlaces({});
 	window_.setCustomTypes({});
-	window_.setPeopleGroups({}, {});
+	window_.setPeopleGroups({}, {},{});
 	window_.invalidateDetailsEvents();
 }
 
@@ -613,10 +613,14 @@ void App::refreshPeopleGroups() {
 	try {
 		auto groups = db_->loadPeopleGroups();
 		std::unordered_map<std::string, std::vector<long long>> groupsOf;
-		for (const auto& group : groups)
+		std::unordered_map<std::string, std::vector<long long>> addedTo;
+		for (const auto& group : groups) {
 			for (const auto& key : db_->loadGroupPeople(group.id))
 				groupsOf[key].push_back(group.id);
-		window_.setPeopleGroups(std::move(groups), std::move(groupsOf));
+			for (const auto& key : db_->loadGroupMembers(group.id))
+				addedTo[key].push_back(group.id);
+		}
+		window_.setPeopleGroups(std::move(groups), std::move(groupsOf), std::move(addedTo));
 	}
 	catch (const std::exception& e) {
 		Logger::log(LogLevel::Error, std::string("Failed to load people groups: ") + e.what());
@@ -937,6 +941,7 @@ void App::run() {
 		}
 
 		if (auto editedPerson = window_.consumePersonEditResult()) {
+			const auto groupChanges = window_.consumePersonGroupChanges();  // taken even if the save fails
 			try {
 				gedcomx::Person person = editedPerson->first;
 				const std::string& sourceId = editedPerson->second;
@@ -944,6 +949,13 @@ void App::run() {
 				bool wasAlreadyVisible = visiblePeopleMap_.find(rowKey) != visiblePeopleMap_.end();
 
 				db_->save(person, sourceId);
+
+				for (const auto& change : groupChanges) {  // after the save, so a new person exists
+					if (change.add)
+						db_->addGroupMember(change.groupId, change.personKey);
+					else
+						db_->removeGroupMember(change.groupId, change.personKey);
+				}
 
 				if (wasAlreadyVisible) {
 					// loadNeighborhood only refreshes people it walks to, so update this one explicitly
