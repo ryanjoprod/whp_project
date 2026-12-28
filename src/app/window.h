@@ -633,7 +633,8 @@ private:
 
 	void resetFactForm();
 	void resetNameForm();
-	bool renderPlacePicker(const char* id, std::string& placeId, const std::unordered_set<std::string>* excluded, float width);
+  // A filter box over a sortable table of places. Returns true when a row is double-clicked
+  bool renderPlaceTable(char* filter, size_t filterSize,std::string& selectId, const std::unordered_set<std::string>* excluded, ImVec2 size);
 
 	int selectedSourceIndex_ = -1;
 
@@ -792,7 +793,7 @@ private:
 
 	std::vector<gedcomx::PlaceDescription> knownPlaces_;  // pushed by App
 	whp::PlaceIndex placeIndex_;  // points into knownPlaces_; rebuilt whenever that changes
-	std::vector<std::pair<std::string, std::string>> placePickList_;  // (title, id), sorted by title
+  std::vector<whp::PlaceRow> placeRows_;  // what the place tables show
 	std::map<std::string, std::vector<std::string>> customTypes_;  // category -> values, pushed by App
 	std::vector<std::pair<std::string, std::string>> pendingCustomTypeSaves_;  // (category, value) for App to save
 	whp::TypeChoices typeChoicesFor(const std::string& category, const std::vector<std::string>& builtIns) const;
@@ -843,6 +844,13 @@ private:
 	PlaceEditorOwner placeChooserOwner_ = PlaceEditorOwner::None;
 	bool showPlaceChooser_ = false;
 	std::string chooserPlaceId_;  // the choice in the popup; copied to the form on OK
+  char chooserFilterBuffer_[64] = "";
+
+  // The "Parent Place" popup, opened from the Place Editor's Parents tab
+  bool showParentPicker_ = false;
+  int parentPickRow_ = -1;  // the parent row being chosen
+  std::string parentPickId_;
+  void renderParentPicker();
 	static bool renderPlaceInput(const char* id, char* buffer, size_t bufferSize, float width);
 	void openPlaceChooser(PlaceEditorOwner owner, const std::string& placeId);
 	void renderPlaceChooser(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t bufferSize, const std::vector<gedcomx::SourceDescription>& knownSources);

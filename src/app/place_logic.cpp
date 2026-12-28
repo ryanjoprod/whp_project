@@ -1,6 +1,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <cctype>
 
 #include "place_logic.h"
 
@@ -10,6 +12,12 @@ namespace {
 		if (first == std::string::npos) return "";
 		const auto last = s.find_last_not_of(" \t\r\n");
 		return s.substr(first, last - first + 1);
+	}
+
+	std::string lowercase(std::string s) {
+		for (char& c : s)
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		return s;
 	}
 }
 
@@ -108,4 +116,44 @@ namespace whp {
 
 		return "";
 	}
+
+	std::vector<PlaceRow> placeRows(const std::vector<PlaceDescription>& places) {
+		const PlaceIndex index = indexPlaces(places);
+
+		std::vector<PlaceRow> rows;
+		rows.reserve(places.size());
+		for (const auto& p : places) {
+			PlaceRow row;
+			row.id = p.id;
+			row.name = p.primaryName().empty() ? "(unnamed place)" : p.primaryName();
+			row.type = p.type;
+			row.title = placeTitle(p, index);
+			row.nameKey = lowercase(row.name);
+			row.typeKey = lowercase(row.type);
+			row.titleKey = lowercase(row.title);
+			rows.push_back(std::move(row));
+		}
+		return rows;
+	}
+
+	std::vector<const PlaceRow*> visiblePlaceRows(const std::vector<PlaceRow>&rows, const std::string& filter, const std::unordered_set<std::string>* excluded, PlaceColumn sortBy, bool ascending) {
+    const std::string needle = lowercase(filter);
+
+	  std::vector<const PlaceRow*> found;
+    for (const auto& row : rows) {
+      if (excluded && excluded->count(row.id)) continue;
+      // the title includes the name, so two checks cover all three columns
+      if (!needle.empty() && row.titleKey.find(needle) == std::string::npos && row.typeKey.find(needle) == std::string::npos) continue;
+      found.push_back(&row);
+    }
+
+    const auto key = sortBy == PlaceColumn::Name ? &PlaceRow::nameKey : sortBy == PlaceColumn::Type ? &PlaceRow::typeKey : &PlaceRow::titleKey;
+    std::sort(found.begin(), found.end(), [&](const PlaceRow* a, const PlaceRow* b) {
+      const PlaceRow* first = ascending ? a : b;
+      const PlaceRow* second = ascending ? b : a;
+      if (first->*key != second->*key) return first->*key < second->*key;
+      return a->titleKey < b->titleKey;  // ties stay in title order either way
+    });
+    return found;
+  }
 }

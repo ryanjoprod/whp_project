@@ -26,13 +26,7 @@ void Window::setKnownPlaces(const std::vector<gedcomx::PlaceDescription>& places
 	knownPlaces_ = places;
 	placeIndex_ = whp::indexPlaces(knownPlaces_);
 
-	placePickList_.clear();
-	for (const auto& p : knownPlaces_)
-		placePickList_.emplace_back(whp::placeTitle(p, placeIndex_), p.id);
-	std::sort(placePickList_.begin(), placePickList_.end(),
-		[](const auto& a, const auto& b) {
-			return lowered(a.first) < lowered(b.first);
-	});
+  placeRows_ = whp::placeRows(knownPlaces_);
 }
 
 std::optional<gedcomx::PlaceDescription> Window::consumePlaceSave() {
@@ -130,31 +124,55 @@ std::string Window::collectPlace(gedcomx::PlaceDescription& out) const {
 	return whp::validatePlace(out);
 }
 
-// A combo that picks a place by title, with a filter. Returns true on the frame a place is picked
-bool Window::renderPlacePicker(const char* id, std::string& placeId, const std::unordered_set<std::string>* excluded, float width) {
-	bool picked = false;
-	const std::string preview = placeId.empty() ? "Choose a place..." : placeTitleById(placeId);
+bool Window::renderPlaceTable(char*filter, size_t filterSize,std::string& selectedId, const std::unordered_set<std::string>* excluded, ImVec2 size) {
+  bool doubleClicked = false;
 
-	ImGui::SetNextItemWidth(width);
-	if (ImGui::BeginCombo(id, preview.c_str())) {
-		if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-		ImGui::InputTextWithHint("##filter", "Filter...", placeParentFilterBuffer_, sizeof(placeParentFilterBuffer_));  // one filter box shared by every picker
-		const std::string needle = lowered(placeParentFilterBuffer_);
+  if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();  // start typing at once
+  ImGui::SetNextItemWidth(size.x > 0.0f ? size.x - 60.0f : -60.0);
+  ImGui::InputTextWithHint("##filter", "Filter by name or type...", filter, filterSize);
+  ImGui::SameLine();
+  if (ImGui::Button("Clear")) filter[0] = '\0';
 
-		for (const auto& entry : placePickList_) {
-			if (excluded && excluded->count(entry.second)) continue;
-			if (!needle.empty() && lowered(entry.first).find(needle) == std::string::npos) continue;
-			ImGui::PushID(entry.second.c_str());
-			if (ImGui::Selectable(entry.first.c_str(), entry.second == placeId)) {
-				placeId = entry.second;
-				placeParentFilterBuffer_[0] = '\0';
-				picked = true;
-			}
-			ImGui::PopID();
-		}
-		ImGui::EndCombo();
-	}
-	return picked;
+  const ImGuiTableFlags flags = ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
+  if (!ImGui::BeginTable("##places", 3, flags, size)) return false;
+
+  ImGui::TableSetupScrollFreeze(0, 1);  // the headings stay put
+  ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 1.0f);
+  ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthStretch, 0.7f);
+  ImGui::TableSetupColumn("Title", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+  ImGui::TableHeadersRow();
+
+  whp::PlaceColumn sortBy = whp::PlaceColumn::Name;
+  bool ascending = true;
+  if (const ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs(); specs && specs->SpecsCount > 0) {
+    sortBy = static_cast<whp::PlaceColumn>(specs->Specs[0].ColumnIndex);
+    ascending = specs->Specs[0].SortDirection != ImGuiSortDirection_Descending;
+  }
+
+  const auto rows = whp::visiblePlaceRows(placeRows_, filter, excluded, sortBy, ascending);
+
+  ImGuiListClipper clipper; // only the rows onscreen are drawn
+  clipper.Begin(static_cast<int>(rows.size()));
+  while (clipper.Step()) {
+    for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+      const whp::PlaceRow& row = *rows[i];
+      ImGui::PushID(row.id.c_str());
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      if (ImGui::Selectable(row.name.c_str(), row.id == selectedId, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+        selectedId = row.id;
+        doubleClicked= ImGui::IsMouseDoubleClicked(0);
+      }
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(row.type.c_str());
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(row.title.c_str());
+      ImGui::PopID();
+    }
+  }
+  ImGui::EndTable();
+
+  return doubleClicked;
 }
 
 void Window::applyPendingPlaceLink(PlaceEditorOwner owner, std::string& placeId) {
@@ -180,7 +198,7 @@ void Window::openPlaceChooser(PlaceEditorOwner owner, const std::string& placeId
 	placeChooserOwner_ = owner;
 	showPlaceChooser_ = true;
 	chooserPlaceId_ = placeId;
-	placeParentFilterBuffer_[0] = '\0';
+	chooserFilterBuffer_[0] = '\0';
 }
 
 void Window::renderPlaceChooser(PlaceEditorOwner owner, std::string& placeId, char* buffer, size_t bufferSize, const std::vector<gedcomx::SourceDescription>& knownSources) {
@@ -193,27 +211,29 @@ void Window::renderPlaceChooser(PlaceEditorOwner owner, std::string& placeId, ch
 	if (beginModal("Linked Place", &showPlaceChooser_, ImGuiWindowFlags_AlwaysAutoResize)) {
 		applyPendingPlaceLink(owner, chooserPlaceId_);  // a place made with "New..." gets selected
 
-		renderPlacePicker("##linkedPlace", chooserPlaceId_, nullptr, 320.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("New...")) openPlaceEditor(owner, nullptr);
-		ImGui::SameLine();
-		ImGui::BeginDisabled(chooserPlaceId_.empty());
-		if (ImGui::Button("Unlink")) chooserPlaceId_.clear();
-		ImGui::EndDisabled();
+    bool accept = renderPlaceTable(chooserFilterBuffer_, sizeof(chooserFilterBuffer_), chooserPlaceId_, nullptr, ImVec2(560.0f, 300.0f));
 
-		ImGui::Separator();
-		if (ImGui::Button("OK")) {
-			placeId = chooserPlaceId_;
-			if (buffer[0] == '\0' && !placeId.empty())
-				copyText(buffer, bufferSize, placeTitleById(placeId));  // never overwrite the source's words
-			showPlaceChooser_ = false;
-			ImGui::CloseCurrentPopup();
-		}
-		ImGui::SameLine();
-		if (ImGui::Button("Cancel")) {
-			showPlaceChooser_ = false;
-			ImGui::CloseCurrentPopup();
-		}
+    ImGui::Text("Selected: %s", chooserPlaceId_.empty() ? "(none)" : placeTitleById(chooserPlaceId_).c_str());
+    if(ImGui::Button("New...")) openPlaceEditor(owner, nullptr);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(chooserPlaceId_.empty());
+    if (ImGui::Button("Unlink")) chooserPlaceId_.clear();
+    ImGui::EndDisabled();
+
+    ImGui::Separator();
+    if(ImGui::Button("OK")) accept = true;
+    if (accept) {  // OK, or a double-click on a row
+      placeId = chooserPlaceId_;
+      if (buffer[0] == '\0' && !placeId.empty())
+        copyText(buffer, bufferSize, placeTitleById(placeId));  // never overwrite the source's words
+      showPlaceChooser_ = false;
+      ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+      showPlaceChooser_ = false;
+      ImGui::CloseCurrentPopup();
+    }
 
 		renderPlaceEditor(owner, knownSources);  // inside this popup, so the two modals nest
 		ImGui::EndPopup();
@@ -280,7 +300,13 @@ void Window::renderPlaceParentsTab() {
 		auto& row = placeParents_[i];
 		ImGui::PushID(i);
 
-		renderPlacePicker("##parent", row.parentId, &placeParentExcluded_, 300.0f);
+    const std::string parent = row.parentId.empty() ? "Choose a place..." : placeTitleById(row.parentId);
+    if (ImGui::Button((parent + "##parent").c_str(),ImVec2(300.0f, 0.0f))) {
+      showParentPicker_ = true;  // opened by renderParentPicker, outside this tab
+      parentPickRow_ = i;
+      parentPickId_ = row.parentId;
+      placeParentFilterBuffer_[0] = '\0';
+    }
 
 		ImGui::SameLine(0.0f, 4.0f);
 		if (renderDateInput("date", row.date, row.dateText, sizeof(row.dateText), 150.0f)) {
@@ -405,12 +431,39 @@ void Window::renderPlaceEditor(PlaceEditorOwner owner, const std::vector<gedcomx
 			}
 		}
 
+    renderParentPicker();
 		renderCitationEditor(CitationEditorOwner::Place, knownSources);
 
 		ImGui::EndPopup();
 	}
 
 	if (!showPlaceEditor_) placeEditorOwner_ = PlaceEditorOwner::None;
+}
+
+void Window::renderParentPicker() {
+  if (showParentPicker_ && !ImGui::IsPopupOpen("Parent Place")) {
+    ImGui::OpenPopup("Parent Place");
+  }
+
+  if (beginModal("Parent Place",&showParentPicker_, ImGuiWindowFlags_AlwaysAutoResize)) {
+    bool accept = renderPlaceTable(placeParentFilterBuffer_, sizeof(placeParentFilterBuffer_), parentPickId_, &placeParentExcluded_, ImVec2(560.0f, 300.0f));
+
+    ImGui::BeginDisabled(parentPickId_.empty());
+    if (ImGui::Button("OK")) accept = true;
+    ImGui::EndDisabled();
+    if (accept) {
+      if (parentPickRow_ >= 0 && parentPickRow_ < (int)placeParents_.size())
+        placeParents_[parentPickRow_].parentId=parentPickId_;
+      showParentPicker_ = false;
+      ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+      showParentPicker_ = false;
+      ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+  }
 }
 
 // --- The Places List ---
@@ -422,28 +475,15 @@ void Window::renderPlaceList(const std::vector<gedcomx::SourceDescription>& know
 
 	ImGui::SetNextWindowSize(ImVec2(520.0f, 440.0f), ImGuiCond_Appearing);
 	if (beginModal("Places", &showPlaceList_)) {
-		ImGui::SetNextItemWidth(-FLT_MIN);
-		ImGui::InputTextWithHint("##placeFilter", "Filter...", placeFilterBuffer_, sizeof(placeFilterBuffer_));
-		const std::string needle = lowered(placeFilterBuffer_);
+    auto editSelected = [&] {
+      auto it = placeIndex_.find(selectedPlaceId_);
+      if (it != placeIndex_.end())
+        openPlaceEditor(PlaceEditorOwner::List, it->second);
+    };
 
-		auto editSelected = [&] {
-			auto it = placeIndex_.find(selectedPlaceId_);
-			if (it != placeIndex_.end())
-				openPlaceEditor(PlaceEditorOwner::List, it->second);
-		};
-
-		if (ImGui::BeginChild("##placeRows", ImVec2(0.0f, -(ImGui::GetFrameHeightWithSpacing() + 4.0f)))) {
-			for (const auto& entry : placePickList_) {
-				if (!needle.empty() && lowered(entry.first).find(needle) == std::string::npos) continue;
-				ImGui::PushID(entry.second.c_str());
-				if (ImGui::Selectable(entry.first.c_str(), entry.second == selectedPlaceId_, ImGuiSelectableFlags_AllowDoubleClick)) {
-					selectedPlaceId_ = entry.second;
-					if (ImGui::IsMouseDoubleClicked(0)) editSelected();
-				}
-				ImGui::PopID();
-			}
-		}
-		ImGui::EndChild();
+    const float footer = ImGui::GetFrameHeightWithSpacing() + 4.0f;
+    if (renderPlaceTable(placeFilterBuffer_, sizeof(placeFilterBuffer_), selectedPlaceId_, nullptr, ImVec2(0.0f, -footer)))
+      editSelected();
 
 		if (ImGui::Button("New place..."))
 			openPlaceEditor(PlaceEditorOwner::List, nullptr);
@@ -457,7 +497,7 @@ void Window::renderPlaceList(const std::vector<gedcomx::SourceDescription>& know
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::SameLine();
-		ImGui::TextDisabled("%d places", (int)placePickList_.size());
+		ImGui::TextDisabled("%d places", (int)placeRows_.size());
 
 		renderPlaceEditor(PlaceEditorOwner::List, knownSources);  // inside ths popup, so the two modals nest
 		ImGui::EndPopup();

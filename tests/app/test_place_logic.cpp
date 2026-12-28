@@ -91,3 +91,36 @@ TEST_CASE("validatePlace") {
 	noParent.jurisdictions.push_back({ "",{} });
 	CHECK(!whp::validatePlace(noParent).empty());
 }
+
+TEST_CASE("placeRows holds the name, type and full title") {
+  auto places = virginia();
+  places[0].type = "State";
+  const auto rows = whp::placeRows(places);
+  REQUIRE_EQ(rows.size(), 3);
+  CHECK_EQ(rows[0].type, "State");
+  CHECK_EQ(rows[2].name, "Fairfax");
+  CHECK_EQ(rows[2].title, "Fairfax, Fairfax County, Virginia");
+}
+
+TEST_CASE("visiblePlaceRows filters by title or type, in any case, and skips excluded places") {
+  auto places = virginia();
+  places[0].type = "State";
+  const auto rows = whp::placeRows(places);
+  const auto show = [&](const std::string& filter, const std::unordered_set<std::string>* excluded) {
+    return whp::visiblePlaceRows(rows, filter, excluded, whp::PlaceColumn::Name, true).size();
+  };
+  CHECK_EQ(show("", nullptr), 3);
+  CHECK_EQ(show("COUNTY", nullptr), 2);  // the county, and the city inside it
+  CHECK_EQ(show("state", nullptr), 1);
+  CHECK_EQ(show("ohio", nullptr), 0);
+  const std::unordered_set<std::string> excluded{ "FX" };
+  CHECK_EQ(show("county", &excluded), 1);
+}
+
+TEST_CASE("visiblePlaceRows sorts by the chosen column") {
+  const auto rows = whp::placeRows(virginia());
+  const auto up = whp::visiblePlaceRows(rows, "", nullptr, whp::PlaceColumn::Name, true);
+  const auto down = whp::visiblePlaceRows(rows, "", nullptr, whp::PlaceColumn::Name, false);
+  CHECK_EQ(up.front()->name, "Fairfax");
+  CHECK_EQ(down.front()->name,"Virginia");
+}
