@@ -1,4 +1,5 @@
 #include <SDL3/SDL_dialog.h>
+#include <utility>
 
 #include "id_generator.h"
 #include "logger.h"
@@ -328,7 +329,7 @@ void Window::renderCreationModals(
   renderRelationshipEditor(knownSources);
   renderChildrenEditor(knownSources);
   renderExportModal(knownSources);
-  renderLinkPersonModal();
+  renderLinkPersonModal(knownSources);
   renderSourceEditor(SourceEditorOwner::App);
   renderPlaceList(knownSources);
   renderPlaceEditor(PlaceEditorOwner::App, knownSources);
@@ -408,7 +409,8 @@ std::optional<std::string> Window::consumeExportSavePath() {
 
 // --- Link Person Modal ---
 
-void Window::renderLinkPersonModal() {
+void Window::renderLinkPersonModal(
+    const std::vector<gedcomx::SourceDescription> &knownSources) {
   if (showLinkPersonModal_ && !ImGui::IsPopupOpen("Link Person")) {
     ImGui::OpenPopup("Link Person");
   }
@@ -417,37 +419,18 @@ void Window::renderLinkPersonModal() {
                  ImGuiWindowFlags_AlwaysAutoResize)) {
     ImGui::Text("Link record: %s", linkSourcePersonKey_.c_str());
     ImGui::Separator();
-    ImGui::Text("Search for the matching person in another source:");
+    ImGui::Text("Choose the matching person in another source:");
 
-    if (ImGui::InputText("Search", linkSearchBuffer_,
-                         sizeof(linkSearchBuffer_))) {
-      pendingLinkSearchQuery_ = linkSearchBuffer_;
-      selectedLinkIndex_ = -1;
-    }
-
-    // Filter out Person 1 so you can't link to it.
-    std::vector<gedcomx::Person> filteredLinkResults;
-    for (const auto &p : linkSearchResults_) {
-      if (p.id != linkSourcePersonKey_)
-        filteredLinkResults.push_back(p);
-    }
-    renderSelectableList<gedcomx::Person>(
-        filteredLinkResults, &selectedLinkIndex_,
-        [](const gedcomx::Person &p) { return p.primaryFullText(); },
-        [](const gedcomx::Person &p) { return p.id; });
-
-    bool noneSelected = selectedLinkIndex_ < 0 ||
-                        selectedLinkIndex_ >= (int)filteredLinkResults.size();
-
+    if (ImGui::Button("Choose..."))
+      openPersonPicker(PersonPickerTarget::Link, {linkSourcePersonKey_});
+    ImGui::SameLine();
+    ImGui::TextUnformatted(linkTarget_ ? linkTarget_->primaryFullText().c_str()
+                                       : "(no on selected)");
     ImGui::Spacing();
-    ImGui::BeginDisabled(noneSelected);
-    if (ImGui::Button("Link")) {
-      linkPersonResult_ = std::make_pair(
-          linkSourcePersonKey_, filteredLinkResults[selectedLinkIndex_].id);
-
-      linkSearchBuffer_[0] = '\0';
-      linkSearchResults_.clear();
-      selectedLinkIndex_ = -1;
+    // ImGui::BeginDisabled(noneSelected);
+    ImGui::BeginDisabled(!linkTarget_);
+    if (ImGui::Button("Lin")) {
+      linkPersonResult_ = std::make_pair(linkSourcePersonKey_, linkTarget_->id);
       ImGui::CloseCurrentPopup();
       showLinkPersonModal_ = false;
     }
@@ -459,6 +442,7 @@ void Window::renderLinkPersonModal() {
       showLinkPersonModal_ = false;
     }
 
+    renderPersonPicker(knownSources);
     ImGui::EndPopup();
   }
 }
@@ -469,17 +453,6 @@ Window::consumeLinkPersonRequest() {
   linkPersonResult_.reset();
 
   return result;
-}
-
-std::optional<std::string> Window::consumeLinkSearchQuery() {
-  auto result = pendingLinkSearchQuery_;
-  pendingLinkSearchQuery_.reset();
-
-  return result;
-}
-
-void Window::setLinkSearchResults(const std::vector<gedcomx::Person> &results) {
-  linkSearchResults_ = results;
 }
 
 // --- Delete Functionality ---

@@ -36,6 +36,7 @@
 #include "camera.h"
 #include "camera_move.h"
 #include "child_link_plan.h"
+#include "person_picker_logic.h"
 #include "place_logic.h"
 #include "source_logic.h"
 #include "text_format.h"
@@ -260,12 +261,16 @@ public:
   std::optional<std::string> consumeExportSourceRequest();
   std::optional<std::string> consumeExportSavePath();
 
-  // Window need to ask App to search storage - same request/consume shape
-  // but this one needs a return value each frame, not just a fire-and-forget.
-  std::optional<std::pair<std::string, std::string>>
-  consumePersonSearchQuery(int pickerIndex);
-  void setPersonSearchResults(int pickerIndex,
-                              const std::vector<gedcomx::Person> &results);
+  // The person picker: App supplies the list, then the whole person that was
+  // picked
+  enum class PersonPickerTarget { None, Person1, Person2, Child, Link };
+  std::optional<std::string>
+  consumePersonListRequest(); // the source to list, "" = all
+  void setPersonList(std::vector<storage::PersonSummary> people);
+  std::optional<std::pair<PersonPickerTarget, std::string>>
+  consumePickedPerson(); // (target, person key)
+  void setPickedPerson(PersonPickerTarget target,
+                       const gedcomx::Person &person);
 
   // Person window
   void requestNewPersonEditor();
@@ -279,12 +284,12 @@ public:
   void requestLinkPersonModal(const std::string &personRowKey) {
     showLinkPersonModal_ = true;
     linkSourcePersonKey_ = personRowKey;
+    linkTarget_.reset();
   }
   std::optional<std::pair<std::string, std::string>>
   consumeLinkPersonRequest(); // (personA, personB)
-  void renderLinkPersonModal();
-  std::optional<std::string> consumeLinkSearchQuery();
-  void setLinkSearchResults(const std::vector<gedcomx::Person> &results);
+  void renderLinkPersonModal(
+      const std::vector<gedcomx::SourceDescription> &knownSources);
 
   // Relationship window
   void requestNewRelationshipEditor(
@@ -868,10 +873,8 @@ private:
 
   // Relationship Children tab
   // widen the search arrays by one slot: [2] = the Children tab's child search
-  char personSearchBuffer_[3][128] = {"", "", ""};
   std::vector<gedcomx::Person> personSearchResults_[3];
   int selectedPersonIndex_[3] = {-1, -1, -1};
-  std::optional<std::string> pendingSearchQuery_[3];
 
   struct StagedChild {
     gedcomx::Person person;
@@ -939,11 +942,30 @@ private:
   // Aggregate Layer state
   bool showLinkPersonModal_ = false;
   std::string linkSourcePersonKey_;
-  char linkSearchBuffer_[128] = "";
-  std::vector<gedcomx::Person> linkSearchResults_;
-  int selectedLinkIndex_ = -1;
-  std::optional<std::string> pendingLinkSearchQuery_;
   std::optional<std::pair<std::string, std::string>> linkPersonResult_;
+  std::optional<gedcomx::Person> linkTarget_; // the record picked to link to
+
+  // Person picker state
+  PersonPickerTarget personPickerTarget_ = PersonPickerTarget::None;
+  bool showPersonPicker_ = false;
+  std::string pickedPersonKey_;
+  char personFilterBuffer_[64] = "";
+  std::unordered_set<std::string>
+      personExcluded_; // people who cannot be picked this time
+  std::vector<storage::PersonSummary>
+      personSummaries_; // from App, until the rows are built
+  bool personRowsStale_ = false;
+  bool personShownStale_ = false; // filter and sort again
+  std::vector<whp::PersonRow> personRows_;
+  std::vector<const whp::PersonRow *>
+      personShown_; // filtered and sorted; points into personRows_;
+  std::optional<std::string> pendingPersonListRequest_;
+  std::optional<std::pair<PersonPickerTarget, std::string>>
+      pendingPickedPerson_;
+  void openPersonPicker(PersonPickerTarget target,
+                        std::unordered_set<std::string> excluded = {});
+  void renderPersonPicker(
+      const std::vector<gedcomx::SourceDescription> &knownSources);
 
   // Person Search Modal
   bool showGoToModal_ = false;
