@@ -41,6 +41,7 @@ add_executable(app WIN32
   date_edit.cpp
   person_picker_logic.cpp
   window_person_picker.cpp
+  event_picker_logic.cpp
 )
 
 target_link_libraries(app PRIVATE storage animation SDL3::SDL3-shared whp_imgui)

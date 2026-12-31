@@ -22,6 +22,7 @@ add_executable(whp_tests
   app/test_recent_projects.cpp
   app/test_date_edit.cpp
   app/test_person_picker_logic.cpp
+  app/test_event_picker_logic.cpp
   ${CMAKE_SOURCE_DIR}/src/app/window_state.cpp
   ${CMAKE_SOURCE_DIR}/src/app/relationship_style.cpp
   ${CMAKE_SOURCE_DIR}/src/app/node_shape.cpp
@@ -42,6 +43,7 @@ add_executable(whp_tests
   ${CMAKE_SOURCE_DIR}/src/app/recent_projects.cpp
   ${CMAKE_SOURCE_DIR}/src/app/date_edit.cpp
   ${CMAKE_SOURCE_DIR}/src/app/person_picker_logic.cpp
+  ${CMAKE_SOURCE_DIR}/src/app/event_picker_logic.cpp
   animation/test_easing.cpp
   animation/test_tween.cpp
   gedcomx/test_person_parser.cpp

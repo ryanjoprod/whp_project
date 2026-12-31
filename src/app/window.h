@@ -36,6 +36,7 @@
 #include "camera.h"
 #include "camera_move.h"
 #include "child_link_plan.h"
+#include "event_picker_logic.h"
 #include "person_picker_logic.h"
 #include "place_logic.h"
 #include "source_logic.h"
@@ -1177,6 +1178,10 @@ private:
   bool showExistingEventPicker_ = false;
   std::string existingEventSelected_;
   char existingEventFilter_[64] = "";
+  bool eventRowsStale_ = false;  // build the rows again
+  bool eventShownStale_ = false; // filter and sort again
+  std::vector<whp::EventRow> eventRows_;
+  std::vector<const whp::EventRow *> eventShown_; // points into eventRows_
 
   void openEventEditor(const gedcomx::Event *existing);
   void renderEventEditor(
