@@ -21,6 +21,7 @@
 #include "recent_projects.h"
 
 #include "gedcomx/parser.h"
+#include "window.h"
 
 using whp::AppSettings;
 using whp::deserializeAppSettings;
@@ -589,6 +590,7 @@ void App::rebuildAggregateView() {
   // both connect the same pair of now-merged people).
   std::map<std::tuple<std::string, std::string, std::string>, size_t>
       seenPairs; // (type, a, b) -> index in aggregateVisibleRelationships_
+  std::vector<std::unordered_set<std::string>> linkSources; // same indexes
   for (const auto &rel : visibleRelationships_) {
     auto it1 = personToIdentity.find(rel.person1Id);
     auto it2 = personToIdentity.find(rel.person2Id);
@@ -614,6 +616,7 @@ void App::rebuildAggregateView() {
       if (rel.childOrder &&
           (!kept.childOrder || *rel.childOrder < *kept.childOrder))
         kept.childOrder = rel.childOrder;
+      linkSources[seen->second].insert(rel.sourceId);
       continue;
     }
 
@@ -625,7 +628,13 @@ void App::rebuildAggregateView() {
     aggRel.person2Id = rep2;
     aggRel.childOrder = rel.childOrder;
     aggregateVisibleRelationships_.push_back(std::move(aggRel));
+    linkSources.push_back({rel.sourceId});
   }
+
+  std::unordered_map<std::string, size_t> counts;
+  for (size_t i = 0; i < linkSources.size(); ++i)
+    counts[linkKey(aggregateVisibleRelationships_[i])] = linkSources[i].size();
+  window_.setLinkSourceCounts(std::move(counts));
 
   aggregateViewDirty_ = false;
 }

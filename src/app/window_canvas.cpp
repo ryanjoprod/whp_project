@@ -70,6 +70,24 @@ ImU32 lineColorFor(whp::LineColor color) {
   return IM_COL32(150, 150, 150, 255); // gray, as before
 }
 
+// How the Aggregate view marks something that several sources agree on. The
+// width changes too, so it does not rely on color alone
+ImU32 sourceColor(size_t count) {
+  if (count >= 3)
+    return IM_COL32(240, 135, 168, 255); // rose
+  if (count == 2)
+    return IM_COL32(180, 156, 255, 255); // violet
+  return IM_COL32(255, 255, 255, 255);
+}
+
+// Shrinks when zoomed out, so the edge don't swamp small pills
+float sourceOutline(size_t count, float zoom) {
+  if (count < 2)
+    return 2.0f;
+  const float width = count >= 3 ? 3.0f : 3.0f;
+  return std::max(2.0f, width * std::min(zoom, 1.0f));
+}
+
 // ImDrawList has no dashed lines, so walk the segment and draw the "on" pieces.
 // Lengths are in screen pixels.
 void drawPatternLine(ImDrawList *drawList, ImVec2 a, ImVec2 b, ImU32 color,
@@ -788,11 +806,33 @@ void Window::renderCanvas(
     }
   }
 
+  // Two layers: every colored edge is drawn under every line
+  drawList->ChannelsSplit(2);
+  drawList->ChannelsSetCurrent(1);
+
   for (const auto &rel : relationships) {
     auto it1 = nodePositions_.find(rel.person1Id);
     auto it2 = nodePositions_.find(rel.person2Id);
     if (it1 == nodePositions_.end() || it2 == nodePositions_.end())
       continue;
+
+    size_t sourceCount = 1;
+    if (viewMode_ == ViewMode::Aggregate) {
+      const auto found = linkSourceCounts_.find(linkKey(rel));
+      if (found != linkSourceCounts_.end())
+        sourceCount = found->second;
+    }
+    // Draws one stretch of this link, with its edge if it has one
+    auto stroke = [&](ImVec2 from, ImVec2 to, ImU32 color,
+                      whp::LinePattern pattern) {
+      if (sourceCount > 1) {
+        drawList->ChannelsSetCurrent(0);
+        drawList->AddLine(from, to, sourceColor(sourceCount),
+                          2.0f + sourceOutline(sourceCount, camera_.zoom()));
+        drawList->ChannelsSetCurrent(1);
+      }
+      drawPatternLine(drawList, from, to, color, 2.0f, pattern);
+    };
 
     const ImVec2 a = camera_.worldToScreen(it1->second); // person1: the parent
     const ImVec2 b = camera_.worldToScreen(it2->second); // person2: the child
@@ -898,9 +938,30 @@ void Window::renderCanvas(
           }
         }
         points[bendCount + 1] = lineEnd;
-        for (int i = 0; i <= bendCount; ++i) {
-          drawPatternLine(drawList, points[i], points[i + 1], lineColor, 2.0f,
-                          style.pattern);
+
+        // Drop points that sit on top of each other: they spike the joins
+        ImVec2 path[6] = {points[0]};
+        int pathCount = 1;
+        for (int i = 1; i <= bendCount + 1; ++i) {
+          const ImVec2 last = path[pathCount - 1];
+          if (std::fabs(points[i].x - last.x) > 0.5f ||
+              std::fabs(points[i].y - last.y) > 0.5f)
+            path[pathCount++] = points[i];
+        }
+        // One polyline each, so the corners join cleanly
+        if (sourceCount > 1) {
+          drawList->ChannelsSetCurrent(0);
+          drawList->AddPolyline(path, pathCount, sourceColor(sourceCount),
+                                2.0f +
+                                    sourceOutline(sourceCount, camera_.zoom()));
+          drawList->ChannelsSetCurrent(1);
+        }
+        if (style.pattern == whp::LinePattern::Solid) {
+          drawList->AddPolyline(path, pathCount, lineColor, 2.0f);
+        } else {
+          for (int i = 0; i + 1 < pathCount; ++i)
+            drawPatternLine(drawList, path[i], path[i + 1], lineColor, 2.0f,
+                            style.pattern);
         }
         if (drawHead) {
           drawList->AddTriangleFilled(end, headLeft, headRight, lineColor);
@@ -913,7 +974,7 @@ void Window::renderCanvas(
     }
 
     if (rel.type != gedcomx::kParentChildType) {
-      drawPatternLine(drawList, a, b, lineColor, 2.0f, style.pattern);
+      stroke(a, b, lineColor, style.pattern);
       continue;
     }
 
@@ -928,7 +989,7 @@ void Window::renderCanvas(
     const float arrowLen = std::clamp(baseRadius * 0.6f, 6.0f, 14.0f);
 
     if (len <= r + arrowLen) {
-      drawList->AddLine(a, b, lineColor, 2.0f);
+      stroke(a, b, lineColor, whp::LinePattern::Solid);
       continue;
     }
 
@@ -938,11 +999,15 @@ void Window::renderCanvas(
     const ImVec2 base(tip.x - dir.x * arrowLen, tip.y - dir.y * arrowLen);
     const float half = arrowLen * 0.45f;
 
-    drawPatternLine(drawList, a, base, lineColor, 2.0f, style.pattern);
+    stroke(a, base, lineColor, style.pattern);
     drawList->AddTriangleFilled(
         tip, ImVec2(base.x + perp.x * half, base.y + perp.y * half),
         ImVec2(base.x - perp.x * half, base.y - perp.y * half), lineColor);
   }
+  drawList->ChannelsMerge();
+
+  const bool aggregateLayer = viewMode_ == ViewMode::Aggregate;
+  const gedcomx::Person *hovered = nullptr; // for the sources tooltip
 
   for (const auto &person : people) {
     const ImVec2 center = camera_.worldToScreen(nodePositions_[person.id]);
@@ -953,8 +1018,14 @@ void Window::renderCanvas(
     drawList->AddRectFilled(
         lo, hi, IM_COL32(70, 130, 200, 255),
         box.half.h); // rounding = half the height: round ends
-    drawList->AddRect(lo, hi, IM_COL32(255, 255, 255, 255), box.half.h, 0,
-                      2.0f);
+    const auto sourcesIt = aggregateSourceIds.find(person.id);
+    const size_t sourceCount =
+        sourcesIt != aggregateSourceIds.end() ? sourcesIt->second.size() : 1;
+    drawList->AddRect(lo, hi, sourceColor(sourceCount), box.half.h, 0,
+                      sourceOutline(sourceCount, camera_.zoom()));
+    if (aggregateLayer &&
+        whp::insideNode(box.half, mousePos.x - center.x, mousePos.y - center.y))
+      hovered = &person; // the last one drawn is on top
 
     if (!box.label.empty()) {
       drawList->AddText(ImVec2(center.x - box.textSize.x * 0.5f,
@@ -976,6 +1047,21 @@ void Window::renderCanvas(
         drawList->AddCircle(ImVec2(x, hi.y), dot, IM_COL32(255, 255, 255, 255));
         x += dot * 2.5f;
       }
+    }
+  }
+
+  if (hovered && draggedNodeId_.empty() && ImGui::IsWindowHovered()) {
+    const auto found = aggregateSourceIds.find(hovered->id);
+    if (found != aggregateSourceIds.end()) {
+      std::string text = hovered->primaryFullText();
+      for (const auto &id : found->second) {
+        std::string title = "(unknown source)";
+        for (const auto &source : knownSources)
+          if (source.id == id)
+            title = source.primaryTitle();
+        text += "\n " + title;
+      }
+      ImGui::SetTooltip("%s", text.c_str());
     }
   }
 
@@ -1037,6 +1123,18 @@ void Window::renderCanvas(
         contentH += size.y + lineGap;
       }
     }
+
+    const std::pair<size_t, const char *> sourceKey[] = {{2, "2 sources"},
+                                                         {3, "3+ sources"}};
+    if (aggregateLayer) {
+      contentH += legendGap;
+      for (const auto &[count, label] : sourceKey) {
+        const ImVec2 size = ImGui::CalcTextSize(label);
+        contentW = std::max(contentW, swatchLen + swatchGap + size.x);
+        contentH += size.y + lineGap;
+      }
+    }
+
     contentH -= lineGap; // no gap after the last row
 
     // The panel
@@ -1068,6 +1166,19 @@ void Window::renderCanvas(
         drawPatternLine(
             drawList, ImVec2(lineStart, midY), ImVec2(textRight, midY),
             lineColorFor(entry.style.color), 2.0f, entry.style.pattern);
+        y += size.y + lineGap;
+      }
+    }
+    if (aggregateLayer) {
+      y += legendGap;
+      for (const auto &[count, label] : sourceKey) {
+        const ImVec2 size = ImGui::CalcTextSize(label);
+        const float left = textRight - swatchLen;
+        drawList->AddText(ImVec2(left - swatchGap - size.x, y),
+                          IM_COL32(180, 180, 180, 255), label);
+        drawList->AddRect(
+            ImVec2(left, y + 2.0f), ImVec2(textRight, y + size.y - 2.0f),
+            sourceColor(count), size.y * 0.5f, 0, sourceOutline(count, 1.0f));
         y += size.y + lineGap;
       }
     }
@@ -1127,7 +1238,7 @@ void Window::renderDetailsPanel(
                                     return s.id == multiSrcIt->second[i];
                                   });
         joined += srcIt != knownSources.end() ? srcIt->primaryTitle()
-                                              : multiSrcIt->second[i];
+                                              : "(unknown source)";
         if (i + 1 < multiSrcIt->second.size())
           joined += ", ";
       }
@@ -1137,8 +1248,9 @@ void Window::renderDetailsPanel(
                                 [&](const gedcomx::SourceDescription &s) {
                                   return s.id == person.sourceId;
                                 });
-      std::string sourceLabel =
-          srcIt != knownSources.end() ? srcIt->primaryTitle() : person.sourceId;
+      std::string sourceLabel = srcIt != knownSources.end()
+                                    ? srcIt->primaryTitle()
+                                    : "(unknown source)";
       ImGui::TextDisabled("Source: %s", sourceLabel.c_str());
     }
 

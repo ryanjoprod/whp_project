@@ -76,6 +76,7 @@ Each entry: decision, then the reason. Revisit only with a migration plan.
 72. Nested places (issue #52). The place table shows places as a tree under their first parent, matching the Title. The tree is built in `place_logic` (`placeTree`), so it is tested without ImGui. A filter shows matches with their parents and keeps its own open/closed state. Places in a parent loop show at the top level. The tree is rebuilt every frame and draws every open row, so measure it when profiling.
 73. New records follow the source layer (issue #21). On a single source layer, New Person starts on that source and is locked, so nobody is saved outside the view. New Relationship lists only that source's people for Person 1. A new citation with no source from its editor starts on the layer's source but can be changed. All Sources and Aggregate are unchanged.
 74. Popups show names, not IDs (issue #53). Records are shown by name or source title. When one cannot be found, a short note such as "(unknown source)" appears instead of the raw ID. IDs stay in code and data only.
+75. Multi-source marks in the Aggregate layer (issue #17). People from two sources have a violet outline and three or more a rose one, a little thicker than the white one. A link stated by several sources has the same color as an edge under its line, drawn in a lower channel so it never covers another line. Hovering a person lists their sources, and the top right panel has a key. In Tree view a shared bar shows the color if any link using it has it.
 
 ## Main window (Phases 1-3 done)
 

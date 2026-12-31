@@ -126,6 +126,11 @@ struct SourceChoice {
   std::string citationId; // "" = the source itself
 };
 
+// Names one link on the canvas, so App can say how many sources state it
+inline std::string linkKey(const gedcomx::Relationship &rel) {
+  return rel.type + '\n' + rel.person1Id + '\n' + rel.person2Id;
+}
+
 class Window {
 public:
   explicit Window(const whp::WindowState &saved = whp::WindowState());
@@ -150,6 +155,9 @@ public:
                const std::unordered_map<std::string, std::vector<std::string>>
                    &aggregateSourceIds);
   void endFrame();
+  void setLinkSourceCounts(std::unordered_map<std::string, size_t> counts) {
+    linkSourceCounts_ = std::move(counts); // for the Aggregate view
+  }
   void setLiveRedraw(
       std::function<void()> redraw); // called while the OS hold the main loop
                                      // (a resize drag); nullptr stop it
@@ -951,6 +959,7 @@ private:
   bool showLinkPersonModal_ = false;
   std::string linkSourcePersonKey_;
   std::string linkSourceName_;
+  std::unordered_map<std::string, size_t> linkSourceCounts_; // by linkKey
   std::optional<std::pair<std::string, std::string>> linkPersonResult_;
   std::optional<gedcomx::Person> linkTarget_; // the record picked to link to
 
