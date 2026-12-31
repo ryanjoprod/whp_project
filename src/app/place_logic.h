@@ -39,6 +39,7 @@ std::string validatePlace(const PlaceDescription &place);
 // filtering and sorting
 struct PlaceRow {
   std::string id, name, type, title;
+  std::string parentId; // the first parent, "" for none
   std::string nameKey, typeKey, titleKey;
 };
 enum class PlaceColumn {
@@ -55,4 +56,20 @@ std::vector<const PlaceRow *>
 visiblePlaceRows(const std::vector<PlaceRow> &rows, const std::string &filter,
                  const std::unordered_set<std::string> *excluded,
                  PlaceColumn sortBy, bool ascending);
+
+// The same rows nested inside their parents. Parents of a match are shown, too.
+// Siblings keep the sort order. The pointers are into rows.
+struct PlaceTree {
+  std::vector<const PlaceRow *> roots;
+  std::unordered_map<std::string, std::vector<const PlaceRow *>>
+      children; // by parent id
+};
+PlaceTree placeTree(const std::vector<PlaceRow> &rows,
+                    const std::string &filter,
+                    const std::unordered_set<std::string> *excluded,
+                    PlaceColumn sortBy, bool ascending);
+
+// Every place above placeId (not placeId itself): what to open to show it
+std::unordered_set<std::string>
+placeAncestors(const std::vector<PlaceRow> &rows, const std::string &placeId);
 } // namespace whp

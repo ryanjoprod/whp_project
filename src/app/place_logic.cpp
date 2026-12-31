@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 #include "place_logic.h"
 #include "text_format.h"
@@ -140,6 +141,8 @@ std::vector<PlaceRow> placeRows(const std::vector<PlaceDescription> &places) {
     row.name = p.primaryName().empty() ? "(unnamed place)" : p.primaryName();
     row.type = p.type;
     row.title = placeTitle(p, index);
+    if (!p.jurisdictions.empty())
+      row.parentId = p.jurisdictions.front().parentId;
     row.nameKey = lowercase(row.name);
     row.typeKey = lowercase(row.type);
     row.titleKey = lowercase(row.title);
@@ -178,4 +181,72 @@ visiblePlaceRows(const std::vector<PlaceRow> &rows, const std::string &filter,
       });
   return found;
 }
+
+std::unordered_set<std::string>
+placeAncestors(const std::vector<PlaceRow> &rows, const std::string &placeId) {
+  std::unordered_map<std::string, std::string> parents;
+  for (const auto &row : rows)
+    parents.emplace(row.id, row.parentId);
+
+  std::unordered_set<std::string> found;
+  auto it = parents.find(placeId);
+  while (it != parents.end()) {
+    const std::string &parent = it->second;
+    if (parent == placeId || !parents.count(parent) ||
+        !found.insert(parent).second)
+      break; // the top, a missing parent, or a loop
+    it = parents.find(parent);
+  }
+  return found;
+}
+
+PlaceTree placeTree(const std::vector<PlaceRow> &rows,
+                    const std::string &filter,
+                    const std::unordered_set<std::string> *excluded,
+                    PlaceColumn sortBy, bool ascending) {
+  // everything allowed, sorted once; the matches decide what stays
+  const auto all = visiblePlaceRows(rows, "", excluded, sortBy, ascending);
+  std::unordered_map<std::string, const PlaceRow *> byId;
+  for (const PlaceRow *row : all)
+    byId.emplace(row->id, row);
+
+  // A place with no usable parent is a root. So is each place in a loop (bad
+  // data), or none of them would ever be drawn.
+  const auto parentOf = [&](const PlaceRow *row) -> const PlaceRow * {
+    const auto first = byId.find(row->parentId);
+    if (first == byId.end())
+      return nullptr;
+    std::unordered_set<const PlaceRow *> seen;
+    for (auto it = first; it != byId.end();
+         it = byId.find(it->second->parentId)) {
+      if (it->second == row)
+        return nullptr;
+      if (!seen.insert(it->second).second)
+        break;
+    }
+    return first->second;
+  };
+
+  std::unordered_set<const PlaceRow *> shown;
+  for (const PlaceRow *row :
+       filter.empty()
+           ? all
+           : visiblePlaceRows(rows, filter, excluded, sortBy, ascending)) {
+    for (const PlaceRow *p = row; p && shown.insert(p).second;
+         p = parentOf(p)) {
+    }
+  }
+
+  PlaceTree tree;
+  for (const PlaceRow *row : all) {
+    if (!shown.count(row))
+      continue;
+    if (const PlaceRow *parent = parentOf(row))
+      tree.children[parent->id].push_back(row);
+    else
+      tree.roots.push_back(row);
+  }
+  return tree;
+}
+
 } // namespace whp
