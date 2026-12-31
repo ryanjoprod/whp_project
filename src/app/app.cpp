@@ -663,7 +663,7 @@ void App::servePeopleGroupPicker() {
 
     const auto nameOf = [this](const std::string &key) {
       const auto person = db_->loadPerson(key);
-      return person ? person->primaryFullText() : key;
+      return person ? person->primaryFullText() : "(unknown person)";
     };
 
     GroupDetails details;
@@ -737,7 +737,8 @@ App::namesForEvents(const std::vector<gedcomx::Event> &events) {
       if (names.count(role.personId))
         continue;
       auto person = db_->loadPerson(role.personId);
-      names[role.personId] = person ? person->primaryFullText() : role.personId;
+      names[role.personId] =
+          person ? person->primaryFullText() : "(unknown person)";
     }
   }
   return names;

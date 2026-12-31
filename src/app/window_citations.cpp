@@ -29,7 +29,7 @@ std::string sourceTitle(const std::vector<gedcomx::SourceDescription> &sources,
   auto it = std::find_if(
       sources.begin(), sources.end(),
       [&](const gedcomx::SourceDescription &s) { return s.id == sourceId; });
-  return it != sources.end() ? it->primaryTitle() : sourceId;
+  return it != sources.end() ? it->primaryTitle() : "(unknown source)";
 }
 
 // "Source title - p. 12" or "Source title - whole source"
@@ -44,7 +44,7 @@ citationLabel(const gedcomx::SourceReference &ref,
   // says enough
   if (auto sourceId = gedcomx::bareCitationSourceId(ref.citationId))
     return sourceTitle(sources, *sourceId) + " - whole source";
-  return ref.citationId;
+  return "(unknown citation)";
 }
 } // namespace
 
@@ -313,7 +313,7 @@ void Window::renderReferencesTab(const std::vector<storage::Reference> &refs,
       if (c.id == id)
         return gedcomx::citationSummary(
             c); // a bare citation	reads "whole source"
-    return id;
+    return std::string("(unknown citation)");
   };
 
   const int columns = showCitationColumn ? 3 : 2;

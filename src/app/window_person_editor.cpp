@@ -288,11 +288,6 @@ void Window::renderPersonEditorTopStrip(
       }
     }
   }
-
-  if (editingExistingPerson_) {
-    ImGui::Spacing();
-    ImGui::TextDisabled("ID: %s", workingPerson_.id.c_str());
-  }
 }
 
 void Window::renderPersonEditorNamesTab() {

@@ -30,6 +30,7 @@ TEST_CASE("personRows show the gender and source in short form") {
   const auto rows = threePeople();
   CHECK_EQ(rows[0].gender, "Male");
   CHECK_EQ(rows[0].source, "JPS");
+  CHECK_EQ(rows[0].birth, "130");
 }
 
 TEST_CASE("visiblePersonRows filters on any name and skips excluded people") {

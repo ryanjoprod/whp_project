@@ -43,7 +43,7 @@ std::optional<gedcomx::PlaceDescription> Window::consumePlaceSave() {
 
 std::string Window::placeTitleById(const std::string &id) const {
   auto it = placeIndex_.find(id);
-  return it == placeIndex_.end() ? id + " (missing)"
+  return it == placeIndex_.end() ? "(missing place)"
                                  : whp::placeTitle(*it->second, placeIndex_);
 }
 

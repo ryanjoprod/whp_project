@@ -22,7 +22,7 @@ personRows(const std::vector<storage::PersonSummary> &people,
     row.key = p.key;
     row.name = p.name.empty() ? "(no name)" : p.name;
     row.gender = p.gender.empty() ? "" : gedcomx::formatTypeUri(p.gender);
-    row.birth;
+    row.birth = p.birth;
     row.birthSort = p.birthSort;
     row.source = sourceLabels[p.sourceId];
     row.nameKey = lowercase(row.name);

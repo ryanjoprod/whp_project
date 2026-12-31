@@ -146,7 +146,7 @@ void Window::renderRelationshipEditorTopStrip(
     if (relationshipSourceId_.empty()) {
       ImGui::TextDisabled("(select Person 1 first)");
     } else {
-      std::string sourceLabel = relationshipSourceId_; // fallback if not found
+      std::string sourceLabel = "(unknown source)"; // fallback if not found
       for (const auto &s : knownSources) {
         if (s.id == relationshipSourceId_) {
           sourceLabel = s.primaryTitle();

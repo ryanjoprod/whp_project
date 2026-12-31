@@ -1354,7 +1354,7 @@ public:
     query(
         "SELECT value FROM place_names WHERE place_id = ? ORDER BY id LIMIT 1;",
         {placeId}, [&](sqlite3_stmt *s) { label = columnText(s, 0); });
-    return label.empty() ? placeId : label;
+    return label.empty() ? "(unnamed place)" : label;
   }
 
   std::vector<Reference> loadReferences(const std::string &value,

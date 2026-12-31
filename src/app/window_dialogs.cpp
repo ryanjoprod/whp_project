@@ -334,7 +334,7 @@ void Window::renderCreationModals(
   renderPlaceList(knownSources);
   renderPlaceEditor(PlaceEditorOwner::App, knownSources);
   renderCustomTypeList();
-  renderPeopleGroups();
+  renderPeopleGroups(knownSources);
 }
 
 // --- Export Modal ---
@@ -417,7 +417,9 @@ void Window::renderLinkPersonModal(
 
   if (beginModal("Link Person", &showLinkPersonModal_,
                  ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::Text("Link record: %s", linkSourcePersonKey_.c_str());
+    ImGui::Text("Link record: %s", linkSourceName_.empty()
+                                       ? "(unnamed)"
+                                       : linkSourceName_.c_str());
     ImGui::Separator();
     ImGui::Text("Choose the matching person in another source:");
 
@@ -546,7 +548,7 @@ void Window::renderGoToPersonModal(
       }
       for (int i = 0; i < (int)goToSearchResults_.size(); ++i) {
         const auto &p = goToSearchResults_[i];
-        std::string source = p.sourceId;
+        std::string source = "(unknown source)";
         for (const auto &s : knownSources) {
           if (s.id == p.sourceId) {
             source = s.primaryTitle();

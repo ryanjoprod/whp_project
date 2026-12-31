@@ -282,9 +282,10 @@ public:
   consumePersonEditResult();
 
   // Aggregate layer toggle
-  void requestLinkPersonModal(const std::string &personRowKey) {
+  void requestLinkPersonModal(const gedcomx::Person &person) {
     showLinkPersonModal_ = true;
-    linkSourcePersonKey_ = personRowKey;
+    linkSourcePersonKey_ = person.id; // the row key
+    linkSourceName_ = person.primaryFullText();
     linkTarget_.reset();
   }
   std::optional<std::pair<std::string, std::string>>
@@ -949,6 +950,7 @@ private:
   // Aggregate Layer state
   bool showLinkPersonModal_ = false;
   std::string linkSourcePersonKey_;
+  std::string linkSourceName_;
   std::optional<std::pair<std::string, std::string>> linkPersonResult_;
   std::optional<gedcomx::Person> linkTarget_; // the record picked to link to
 
@@ -1049,8 +1051,10 @@ private:
   char groupDescriptionBuffer_[512] = "";
   float groupColor_[3] = {0.5f, 0.5f, 0.5f};
   void editGroup(const storage::PeopleGroup &group);
-  void renderPeopleGroups();
-  void renderGroupPeople();
+  void renderPeopleGroups(
+      const std::vector<gedcomx::SourceDescription> &knownSources);
+  void renderGroupPeople(
+      const std::vector<gedcomx::SourceDescription> &knownSources);
   std::unordered_map<std::string, std::vector<long long>>
       personGroups_; // person key -> group ids
   // The Person editor's Group tab. Ticks are applied on Save
