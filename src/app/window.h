@@ -339,6 +339,12 @@ public:
   // View mode
   ViewMode viewMode() const { return viewMode_; }
   std::string viewModeSourceId() const { return viewModeSourceId_; }
+  // The source being viewed, "" for All Sources and Aggregate. New records
+  // start on it
+  std::string layerSourceId() const {
+    return viewMode_ == ViewMode::SingleSource ? viewModeSourceId_
+                                               : std::string();
+  }
   enum class LayoutMode { Graph, Tree };
   LayoutMode layoutMode_ = LayoutMode::Graph;
   std::string rootPersonId_;

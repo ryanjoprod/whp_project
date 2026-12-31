@@ -113,6 +113,7 @@ void Window::renderPersonEditorGroupsTab() {
 void Window::requestNewPersonEditor() {
   personEditorForChild_ = false;
   workingPerson_ = gedcomx::Person{};
+  workingPerson_.sourceId = layerSourceId(); // the top strip resolves this
   editingExistingPerson_ = false;
   editNames_.clear();
   resetNameForm();
@@ -236,9 +237,14 @@ void Window::renderPersonEditorTopStrip(
     }
   }
 
-  ImGui::BeginDisabled(editingExistingPerson_ || personEditorForChild_);
   const bool picked = selectedSourceIndex_ >= 0 &&
                       selectedSourceIndex_ < (int)knownSources.size();
+  // Locked on a source layer too: anyone saved elsewhere would not be in the
+  // view
+  const bool onLayer =
+      picked && knownSources[selectedSourceIndex_].id == layerSourceId();
+  ImGui::BeginDisabled(editingExistingPerson_ || personEditorForChild_ ||
+                       onLayer);
   const std::string sourceLabel =
       picked ? knownSources[selectedSourceIndex_].primaryTitle()
              : "Select a source...";

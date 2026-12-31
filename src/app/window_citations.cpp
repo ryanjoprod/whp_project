@@ -195,8 +195,9 @@ void Window::openCitationEditor(CitationEditorOwner owner,
   // (issue #24).
   pendingCitationSourceId_ = existing         ? existing->sourceId
                              : callerCitation ? callerCitation->sourceId
-                             : !callerSourceId.empty() ? callerSourceId
-                                                       : lastCitedSourceId_;
+                             : !callerSourceId.empty()  ? callerSourceId
+                             : !layerSourceId().empty() ? layerSourceId()
+                                                        : lastCitedSourceId_;
   citationSourceIndex_ = -1;
 }
 

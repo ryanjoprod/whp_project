@@ -425,11 +425,11 @@ void Window::renderLinkPersonModal(
       openPersonPicker(PersonPickerTarget::Link, {linkSourcePersonKey_});
     ImGui::SameLine();
     ImGui::TextUnformatted(linkTarget_ ? linkTarget_->primaryFullText().c_str()
-                                       : "(no on selected)");
+                                       : "(no one selected)");
     ImGui::Spacing();
     // ImGui::BeginDisabled(noneSelected);
     ImGui::BeginDisabled(!linkTarget_);
-    if (ImGui::Button("Lin")) {
+    if (ImGui::Button("Link")) {
       linkPersonResult_ = std::make_pair(linkSourcePersonKey_, linkTarget_->id);
       ImGui::CloseCurrentPopup();
       showLinkPersonModal_ = false;

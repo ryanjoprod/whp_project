@@ -14,11 +14,13 @@ void Window::openPersonPicker(PersonPickerTarget target,
   personShown_.clear();
   personShownStale_ = true;
 
-  // Person 1 and record links search every source; the others stay within
-  // Person 1's
+  // Record links search every source. Person 1 follows the source layer, and
+  // the others stay within Person 1's
   const bool oneSource = target == PersonPickerTarget::Person2 ||
                          target == PersonPickerTarget::Child;
   pendingPersonListRequest_ = oneSource ? relationshipSourceId_ : std::string();
+  if (target == PersonPickerTarget::Person1)
+    pendingPersonListRequest_ = layerSourceId();
 }
 
 std::optional<std::string> Window::consumePersonListRequest() {
